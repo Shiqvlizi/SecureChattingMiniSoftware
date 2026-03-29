@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using SecureChattingMiniSoftware.ViewModel;
 
 namespace SecureChattingMiniSoftware
 {
@@ -19,6 +20,7 @@ namespace SecureChattingMiniSoftware
         public MainWindow()
         {
             InitializeComponent();
+            DataContext = new MainViewModel();
         }
     }
 }

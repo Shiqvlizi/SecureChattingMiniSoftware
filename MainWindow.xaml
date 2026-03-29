@@ -6,7 +6,48 @@
         xmlns:local="clr-namespace:SecureChattingMiniSoftware"
         mc:Ignorable="d"
         Title="MainWindow" Height="450" Width="800">
-    <Grid>
+    <Grid Background="#454545">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="1*"/>
+            <RowDefinition Height="1*"/>
+        </Grid.RowDefinitions>
 
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1*"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- 左上：连接区域 -->
+        <Border Grid.Column="0" Grid.Row="0" Margin="6" Padding="12" CornerRadius="8" Background="#5A5A5A">
+            <StackPanel>
+                <TextBlock Text="连接设置" FontSize="18" FontWeight="Bold" Foreground="White" Margin="0,0,0,12"/>
+                <TextBlock Text="IP 地址" Foreground="White"/>
+                <TextBox Text="{Binding IpAddress, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,10" Height="30"/>
+                <Button Content="连接" Command="{Binding ConnectCommand}" Height="32"/>
+                <TextBlock Text="{Binding ConnectionStatus}" Foreground="#FFD966" Margin="0,12,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+        <!-- 右上：发送区域 -->
+        <Border Grid.Row="0" Grid.Column="1" Margin="6" Padding="12" CornerRadius="8" Background="#5A5A5A">
+            <StackPanel>
+                <TextBlock Text="发送消息" FontSize="18" FontWeight="Bold" Foreground="White" Margin="0,0,0,12"/>
+                <TextBox Text="{Binding OutgoingMessage, UpdateSourceTrigger=PropertyChanged}" Height="80"
+                 AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                <Button Content="发送" Command="{Binding SendCommand}" Margin="0,10,0,0" Height="32"/>
+            </StackPanel>
+        </Border>
+
+        <!-- 左下：预留 -->
+        <Border Grid.Row="1" Grid.Column="0" Margin="6" Padding="12" CornerRadius="8" Background="#5A5A5A">
+            <TextBlock Text="空" Foreground="White" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+        </Border>
+
+        <!-- 右下：接收区域 -->
+        <Border Grid.Row="1" Grid.Column="1" Margin="6" Padding="12" CornerRadius="8" Background="#5A5A5A">
+            <StackPanel>
+                <TextBlock Text="接收消息" FontSize="18" FontWeight="Bold" Foreground="White" Margin="0,0,0,12"/>
+                <ListBox ItemsSource="{Binding IncomingMessages}" Height="180"/>
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>
