@@ -27,6 +27,17 @@
             <Setter Property="Margin" Value="0,0,0,8" />
             <Setter Property="Background" Value="Transparent" />
         </Style>
+
+        <!-- 窄窗口：侧栏收窄、次要说明文字隐藏（由 code-behind 的 SizeChanged 切 class） -->
+        <Style Selector="Border#Sidebar">
+            <Setter Property="Width" Value="310" />
+        </Style>
+        <Style Selector="UserControl.compact Border#Sidebar">
+            <Setter Property="Width" Value="230" />
+        </Style>
+        <Style Selector="UserControl.compact TextBlock#AddFriendHint">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
     </UserControl.Styles>
 
     <Border Margin="16" CornerRadius="18"
@@ -34,9 +45,9 @@
             BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
             BoxShadow="0 8 26 0 #22000000">
 
-        <Grid ColumnDefinitions="310,*">
+        <Grid ColumnDefinitions="Auto,*">
             <!-- 左侧：自己 + 加好友 + 联系人 -->
-            <Border Grid.Column="0" CornerRadius="18,0,0,18"
+            <Border x:Name="Sidebar" Grid.Column="0" CornerRadius="18,0,0,18"
                     Background="{DynamicResource SidebarBrush}"
                     BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,1,0">
                 <Grid Margin="18" RowDefinitions="Auto,Auto,*">
@@ -62,7 +73,7 @@
                                         Width="34" Height="30" Padding="0" />
                                 <TextBlock Text="联系人" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" />
                             </DockPanel>
-                            <TextBlock Text="用唯一 ID 添加好友" Foreground="{DynamicResource SubTextBrush}" FontSize="12" />
+                            <TextBlock x:Name="AddFriendHint" Text="用唯一 ID 添加好友" Foreground="{DynamicResource SubTextBrush}" FontSize="12" />
                             <TextBox Text="{Binding FriendLookupId}" Margin="0,6,0,0" />
                             <TextBlock Text="{Binding FriendStatus}" Foreground="{DynamicResource AuthStatusBrush}"
                                        TextWrapping="Wrap" FontSize="12" Margin="0,8,0,0" />
@@ -101,11 +112,16 @@
 
                 <Border Background="{DynamicResource SurfaceBrush}"
                         BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
-                    <StackPanel VerticalAlignment="Center" Margin="24,0">
-                        <TextBlock Text="{Binding ChatTitle}" FontSize="20" FontWeight="Bold" />
-                        <TextBlock Text="{Binding ChatSubtitle}" Foreground="{DynamicResource SubTextBrush}"
-                                   Margin="0,4,0,0" />
-                    </StackPanel>
+                    <DockPanel Margin="24,0" VerticalAlignment="Center">
+                        <Button DockPanel.Dock="Right" Content="删除好友" Command="{Binding RemoveFriendCommand}"
+                                IsVisible="{Binding HasSelectedContact}" Height="32" Padding="12,4"
+                                Background="Transparent" Foreground="{DynamicResource SubTextBrush}" FontSize="12" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding ChatTitle}" FontSize="20" FontWeight="Bold" />
+                            <TextBlock Text="{Binding ChatSubtitle}" Foreground="{DynamicResource SubTextBrush}"
+                                       Margin="0,4,0,0" />
+                        </StackPanel>
+                    </DockPanel>
                 </Border>
 
                 <ScrollViewer Grid.Row="1" Padding="22,18" HorizontalScrollBarVisibility="Disabled">
@@ -120,9 +136,14 @@
                                         <TextBlock Text="{Binding Sender}" FontSize="12"
                                                    Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,5" />
                                         <TextBlock Text="{Binding Content}" TextWrapping="Wrap" FontSize="14" />
-                                        <TextBlock Text="{Binding TimeText}" FontSize="11"
-                                                   Foreground="{DynamicResource SubTextBrush}"
-                                                   HorizontalAlignment="Right" Margin="0,6,0,0" />
+                                        <StackPanel Orientation="Horizontal" Spacing="6"
+                                                    HorizontalAlignment="Right" Margin="0,6,0,0">
+                                            <TextBlock Text="{Binding DeliveryText}" FontSize="11"
+                                                       Foreground="{DynamicResource WarningBrush}"
+                                                       IsVisible="{Binding HasDeliveryNote}" />
+                                            <TextBlock Text="{Binding TimeText}" FontSize="11"
+                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                        </StackPanel>
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>
@@ -140,6 +161,10 @@
                         <DockPanel Grid.Row="1" Margin="0,10,0,0">
                             <Button DockPanel.Dock="Right" Content="发送" Command="{Binding SendCommand}"
                                     Width="96" Height="36" />
+                            <Button DockPanel.Dock="Right" Content="重发失败" Command="{Binding RetryFailedCommand}"
+                                    IsVisible="{Binding HasFailedMessages}" Height="36" Margin="0,0,10,0"
+                                    Padding="12,4" FontSize="12" Background="Transparent"
+                                    Foreground="{DynamicResource WarningBrush}" />
                             <TextBlock Text="{Binding ConnectionStatus}" Foreground="{DynamicResource SubTextBrush}"
                                        FontSize="12" VerticalAlignment="Center" Margin="0,0,12,0"
                                        TextTrimming="CharacterEllipsis" />

@@ -129,5 +129,18 @@ public static class UserEndpoints
             await friends.AddAsync(ownerUserId, friendUserId);
             return Results.Ok(profile);
         });
+
+        // 删除好友：幂等，删了不存在的也返回 200。
+        app.MapDelete("/api/users/{userId}/friends/{friendUserId}", async (string userId, string friendUserId, HttpContext http, FriendStore friends, SessionStore sessions) =>
+        {
+            var ownerUserId = userId.Trim();
+            if (!sessions.IsValid(ownerUserId, TokenAccess.ReadToken(http) ?? string.Empty))
+            {
+                return Results.Unauthorized();
+            }
+
+            await friends.RemoveAsync(ownerUserId, friendUserId.Trim());
+            return Results.Ok();
+        });
     }
 }

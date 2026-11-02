@@ -9,7 +9,7 @@
         x:Class="SecureChattingMiniSoftware.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="Secure Chat"
-        Width="1120" Height="720" MinWidth="980" MinHeight="620"
+        Width="1120" Height="720" MinWidth="760" MinHeight="560"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBackgroundBrush}">
 

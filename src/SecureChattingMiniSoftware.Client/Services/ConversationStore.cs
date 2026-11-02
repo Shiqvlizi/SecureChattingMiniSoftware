@@ -28,6 +28,9 @@ public sealed class ConversationStore(ChatHistoryStore history)
 
     public void Reset() => _conversations.Clear();
 
+    /// <summary>删好友时只清内存；加密文件保留，重新加回来历史还在。</summary>
+    public void Remove(string contactUserId) => _conversations.Remove(contactUserId);
+
     /// <summary>从本地加密记录恢复所有会话，返回恢复出来的联系人 ID（调用方据此补齐联系人信息）。</summary>
     public async Task<IReadOnlyCollection<string>> RestoreAsync()
     {
@@ -54,7 +57,34 @@ public sealed class ConversationStore(ChatHistoryStore history)
     {
         Get(contactUserId).Add(message);
 
-        if (message.IsSystem || !history.IsUnlocked)
+        if (message.IsSystem)
+        {
+            return;
+        }
+
+        PersistInBackground(contactUserId);
+    }
+
+    /// <summary>用新版本替换同一条消息（投递状态变化），保持顺序并重新落盘。</summary>
+    public void Replace(string contactUserId, ChatMessageItem existing, ChatMessageItem updated)
+    {
+        var conversation = Get(contactUserId);
+        var index = conversation.IndexOf(existing);
+        if (index < 0)
+        {
+            return;
+        }
+
+        conversation[index] = updated;
+        if (!updated.IsSystem)
+        {
+            PersistInBackground(contactUserId);
+        }
+    }
+
+    private void PersistInBackground(string contactUserId)
+    {
+        if (!history.IsUnlocked)
         {
             return;
         }

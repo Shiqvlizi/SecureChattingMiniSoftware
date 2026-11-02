@@ -44,6 +44,13 @@ public sealed class ServerApi(HttpClient http)
             Request(HttpMethod.Post, baseUrl, "/api/users/friends", new AddFriendRequest(userId, friendUserId), token),
             cancellationToken);
 
+    /// <summary>删除好友（幂等）。返回 null 表示成功。</summary>
+    public Task<string?> RemoveFriendAsync(
+        string baseUrl, string userId, string token, string friendUserId, CancellationToken cancellationToken = default)
+        => SendNoContentAsync(
+            Request(HttpMethod.Delete, baseUrl, $"/api/users/{Uri.EscapeDataString(userId)}/friends/{Uri.EscapeDataString(friendUserId)}", token: token),
+            cancellationToken);
+
     /// <summary>登录后把自己的公钥交给服务端保存，别人才能给你加密。返回 null 表示成功。</summary>
     public Task<string?> PublishPublicKeyAsync(
         string baseUrl, string userId, string token, string publicKey, CancellationToken cancellationToken = default)

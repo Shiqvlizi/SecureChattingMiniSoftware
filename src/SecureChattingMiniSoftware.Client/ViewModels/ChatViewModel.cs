@@ -58,6 +58,12 @@ public partial class ChatViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
     private string _outgoingMessage = string.Empty;
 
+    /// <summary>当前会话里有没有发送失败的消息（决定“重发失败”按钮是否出现）。</summary>
+    [ObservableProperty]
+    private bool _hasFailedMessages;
+
+    public bool HasSelectedContact => SelectedContact is not null;
+
     public ChatViewModel(
         ServerApi api,
         ChatConnection connection,
@@ -160,21 +166,89 @@ public partial class ChatViewModel : ObservableObject
             return;
         }
 
-        if (!await EnsureRecipientKeyAsync(SelectedContact))
+        var contact = SelectedContact;
+        OutgoingMessage = string.Empty;
+
+        // 先本地回显（状态=发送中），再按真实结果改写状态；失败的消息留在原位置可以重发。
+        var message = ChatMessageItem.Mine(Nickname, text);
+        _conversations.Append(contact.UserId, message);
+        await DeliverAsync(contact, message);
+    }
+
+    /// <summary>把一条自己发的消息交给实时连接，并按结果更新投递状态（保留在原来的位置）。</summary>
+    private async Task DeliverAsync(ContactItem contact, ChatMessageItem message)
+    {
+        if (_session is null)
         {
             return;
         }
 
-        var contactUserId = SelectedContact.UserId;
-        var error = await _connection.SendPrivateMessageAsync(_session, contactUserId, text, SelectedContact.PublicKey!);
+        if (!await EnsureRecipientKeyAsync(contact))
+        {
+            _conversations.Replace(contact.UserId, message, message with
+            {
+                Delivery = MessageDeliveryState.Failed,
+                Failure = "拿不到对方公钥"
+            });
+            RefreshFailedState();
+            return;
+        }
+
+        var error = await _connection.SendPrivateMessageAsync(_session, contact.UserId, message.Content, contact.PublicKey!);
+        var updated = error is null
+            ? message with { Delivery = MessageDeliveryState.Sent }
+            : message with { Delivery = MessageDeliveryState.Failed, Failure = error };
+
+        _conversations.Replace(contact.UserId, message, updated);
+        RefreshFailedState();
+    }
+
+    /// <summary>按顺序重发当前会话里所有失败的消息。</summary>
+    [RelayCommand]
+    private async Task RetryFailedAsync()
+    {
+        if (_session is null || SelectedContact is null)
+        {
+            return;
+        }
+
+        var contact = SelectedContact;
+        var failed = _conversations.Get(contact.UserId).Where(message => message.IsFailed).ToArray();
+        foreach (var message in failed)
+        {
+            var pending = message with { Delivery = MessageDeliveryState.Sending, Failure = null };
+            _conversations.Replace(contact.UserId, message, pending);
+            await DeliverAsync(contact, pending);
+        }
+    }
+
+    /// <summary>删除好友：服务端删关系，客户端移出列表并清掉内存中的会话（本地加密文件保留）。</summary>
+    [RelayCommand]
+    private async Task RemoveFriendAsync()
+    {
+        if (_session is null || SelectedContact is null)
+        {
+            return;
+        }
+
+        var contact = SelectedContact;
+        var error = await _api.RemoveFriendAsync(_session.BaseUrl, _session.UserId, _session.Token, contact.UserId);
         if (error is not null)
         {
-            Messages.Add(ChatMessageItem.System($"发送失败：{error}"));
+            FriendStatus = $"删除好友失败：{error}";
             return;
         }
 
-        _conversations.Append(contactUserId, ChatMessageItem.Mine(Nickname, text));
-        OutgoingMessage = string.Empty;
+        Contacts.Remove(contact);
+        _conversations.Remove(contact.UserId);
+        SelectedContact = null;
+        FriendStatus = $"已删除好友：{contact.Name}（本地聊天记录仍保留）";
+    }
+
+    private void RefreshFailedState()
+    {
+        HasFailedMessages = SelectedContact is not null
+            && _conversations.Get(SelectedContact.UserId).Any(message => message.IsFailed);
     }
 
     private bool CanSend()
@@ -185,6 +259,8 @@ public partial class ChatViewModel : ObservableObject
 
     partial void OnSelectedContactChanged(ContactItem? value)
     {
+        OnPropertyChanged(nameof(HasSelectedContact));
+
         if (value is null)
         {
             ChatTitle = "未选择联系人";
@@ -193,12 +269,14 @@ public partial class ChatViewModel : ObservableObject
             {
                 ChatMessageItem.System("请选择左侧好友开始聊天。")
             };
+            HasFailedMessages = false;
             return;
         }
 
         ChatTitle = value.Name;
         ChatSubtitle = value.UserId;
         Messages = _conversations.Get(value.UserId);
+        RefreshFailedState();
     }
 
     private async Task LoadFriendsAsync(Session session)

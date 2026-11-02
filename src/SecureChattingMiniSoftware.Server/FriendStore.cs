@@ -50,6 +50,21 @@ public sealed class FriendStore
         return true;
     }
 
+    /// <summary>幂等：删除不存在的关系也返回 true，只是不写盘。</summary>
+    public async Task<bool> RemoveAsync(string ownerUserId, string friendUserId)
+    {
+        lock (_gate)
+        {
+            if (!_byOwner.TryGetValue(ownerUserId, out var friends) || !friends.Remove(friendUserId))
+            {
+                return true;
+            }
+        }
+
+        await SaveAsync();
+        return true;
+    }
+
     private void Load()
     {
         if (!File.Exists(_dataFile))

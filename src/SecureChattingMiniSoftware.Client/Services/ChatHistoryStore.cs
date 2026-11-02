@@ -25,6 +25,7 @@ public sealed class ChatHistoryStore
 
     private byte[]? _key;
     private string? _userId;
+    private readonly SemaphoreSlim _writeGate = new(1, 1);
 
     public bool IsUnlocked => _key is not null;
 
@@ -103,7 +104,7 @@ public sealed class ChatHistoryStore
         return conversations;
     }
 
-    /// <summary>保存一个会话的记录（系统提示不落盘）。</summary>
+    /// <summary>保存一个会话的记录（系统提示不落盘）。写入串行化，避免“发送中→已发送”两次落盘互相踩。</summary>
     public async Task SaveAsync(string contactUserId, IEnumerable<ChatMessageItem> messages)
     {
         var key = _key ?? throw new InvalidOperationException("本地记录未解锁，不能保存。");
@@ -126,7 +127,16 @@ public sealed class ChatHistoryStore
 
         var userDirectory = UserDirectory();
         Directory.CreateDirectory(userDirectory);
-        await File.WriteAllBytesAsync(Path.Combine(userDirectory, contactUserId + ".bin"), payload).ConfigureAwait(false);
+
+        await _writeGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await File.WriteAllBytesAsync(Path.Combine(userDirectory, contactUserId + ".bin"), payload).ConfigureAwait(false);
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
     }
 
     private List<ChatMessageItem> Decrypt(byte[] payload)
