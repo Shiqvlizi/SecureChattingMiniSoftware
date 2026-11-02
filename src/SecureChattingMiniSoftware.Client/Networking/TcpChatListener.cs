@@ -44,7 +44,7 @@ namespace SecureChattingMiniSoftware.Networking
             }
             catch
             {
-                // ������ϸ����־
+                // TODO: 接入正式日志记录，避免在关闭监听时抛出噪声异常。
             }
         }
 

@@ -1,3 +1,6 @@
 <Solution>
-  <Project Path="SecureChattingMiniSoftware.csproj" />
+  <Folder Name="/src/">
+    <Project Path="src/SecureChattingMiniSoftware.Client/SecureChattingMiniSoftware.Client.csproj" />
+    <Project Path="src/SecureChattingMiniSoftware.Server/SecureChattingMiniSoftware.Server.csproj" />
+  </Folder>
 </Solution>
