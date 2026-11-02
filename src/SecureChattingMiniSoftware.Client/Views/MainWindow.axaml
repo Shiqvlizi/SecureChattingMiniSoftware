@@ -5,25 +5,16 @@
         xmlns:vm="clr-namespace:SecureChattingMiniSoftware.ViewModels"
         xmlns:views="clr-namespace:SecureChattingMiniSoftware.Views"
         mc:Ignorable="d"
-        d:DesignWidth="1120" d:DesignHeight="720"
+        d:DesignWidth="1180" d:DesignHeight="780"
         x:Class="SecureChattingMiniSoftware.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="Secure Chat"
-        Width="1120" Height="720" MinWidth="760" MinHeight="560"
+        Width="1180" Height="780" MinWidth="820" MinHeight="600"
         WindowStartupLocation="CenterScreen"
-        Background="{DynamicResource WindowBackgroundBrush}">
+        Background="{DynamicResource CanvasBrush}">
 
     <Grid>
-        <!-- 悬浮在内容之上，所以必须给 ZIndex：两个页面的根面板会盖住它 -->
-        <Button x:Name="ThemeToggleButton"
-                Content="浅色"
-                Click="OnThemeToggleClick"
-                Width="64" Height="34" Padding="0"
-                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,18,18,0"
-                ZIndex="10"
-                ToolTip.Tip="切换白天/黑暗模式" />
-
-        <!-- 未登录 -> 认证页；已登录 -> 聊天页。用 IsVisible 代替 WPF 的 DataTrigger。 -->
+        <!-- 未登录 -> 认证页；已登录 -> 聊天页 -->
         <Grid IsVisible="{Binding !IsAuthenticated}">
             <views:AuthView DataContext="{Binding Auth}" />
         </Grid>
@@ -31,5 +22,14 @@
         <Grid IsVisible="{Binding IsAuthenticated}">
             <views:ChatView DataContext="{Binding Chat}" />
         </Grid>
+
+        <!-- 深/浅色切换：圆形图标按钮，压在内容之上 -->
+        <Button x:Name="ThemeToggleButton"
+                Classes="icon"
+                Content="◐"
+                Click="OnThemeToggleClick"
+                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,20,20,0"
+                ZIndex="20"
+                ToolTip.Tip="切换深色 / 浅色" />
     </Grid>
 </Window>

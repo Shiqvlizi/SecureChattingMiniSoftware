@@ -3,87 +3,84 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:SecureChattingMiniSoftware.ViewModels"
-             mc:Ignorable="d" d:DesignWidth="1120" d:DesignHeight="720"
+             mc:Ignorable="d" d:DesignWidth="1180" d:DesignHeight="780"
              x:Class="SecureChattingMiniSoftware.Views.AuthView"
              x:DataType="vm:AuthViewModel">
 
-    <Border Width="470" Padding="28" CornerRadius="22"
-            Background="{DynamicResource SurfaceBrush}"
-            BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
-            BoxShadow="0 8 28 0 #29000000"
-            HorizontalAlignment="Center" VerticalAlignment="Center">
-        <StackPanel>
-            <!-- 标题区 -->
-            <Border Width="62" Height="62" CornerRadius="18" Background="{DynamicResource PrimaryBrush}"
-                    HorizontalAlignment="Center">
-                <TextBlock Text="聊" Foreground="White" FontWeight="Bold" FontSize="26"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <TextBlock Text="Secure Chat" FontSize="28" FontWeight="Bold"
-                       HorizontalAlignment="Center" Margin="0,16,0,0" />
-            <TextBlock Text="连接服务器后登录或注册" Foreground="{DynamicResource SubTextBrush}"
-                       HorizontalAlignment="Center" Margin="0,6,0,24" />
+    <Grid>
+        <Border Width="440" Padding="36" CornerRadius="16"
+                Background="{DynamicResource SurfaceCardBrush}"
+                BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="1"
+                HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel>
 
-            <!-- 协议 / 服务器地址 / 端口 -->
-            <Grid ColumnDefinitions="92,*,118" Margin="0,0,0,16">
-                <StackPanel Margin="0,0,8,0">
-                    <TextBlock Text="协议" Foreground="{DynamicResource SubTextBrush}" FontSize="12" />
-                    <ComboBox ItemsSource="{Binding ServerSchemes}" SelectedItem="{Binding ServerScheme}" Margin="0,5,0,0" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Margin="0,0,10,0">
-                    <TextBlock Text="服务器地址" Foreground="{DynamicResource SubTextBrush}" FontSize="12" />
-                    <TextBox Text="{Binding ServerHost}" Margin="0,5,0,0" />
-                </StackPanel>
-                <StackPanel Grid.Column="2">
-                    <TextBlock Text="端口" Foreground="{DynamicResource SubTextBrush}" FontSize="12" />
-                    <TextBox Text="{Binding ServerPort}" Margin="0,5,0,0" />
-                </StackPanel>
-            </Grid>
+                <!-- 品牌标记 + 衬线标题 -->
+                <Border Width="44" Height="44" CornerRadius="12" HorizontalAlignment="Left"
+                        Background="{DynamicResource PrimaryBrush}">
+                    <TextBlock Text="S" FontFamily="{DynamicResource DisplayFont}" FontSize="24"
+                               Foreground="{DynamicResource OnPrimaryBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
 
-            <!-- 登录 / 注册切换 -->
-            <UniformGrid Columns="2" Margin="0,0,0,18">
-                <Button Content="登录" Command="{Binding ShowLoginCommand}" Height="38" Margin="0,0,7,0" />
-                <Button Content="注册" Command="{Binding ShowRegisterCommand}" Height="38" Margin="7,0,0,0" />
-            </UniformGrid>
+                <TextBlock Classes="display" Text="Secure Chat" Margin="0,22,0,0" />
+                <TextBlock Classes="caption" Text="端到端加密的私聊 · 登录或注册" Margin="0,8,0,0" />
 
-            <Border Padding="16" CornerRadius="16"
-                    Background="{DynamicResource SurfaceAltBrush}"
-                    BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1">
-                <Grid>
-                    <!-- 登录表单 -->
-                    <StackPanel IsVisible="{Binding IsLoginMode}">
-                        <TextBlock Text="登录" FontSize="20" FontWeight="Bold" />
-                        <TextBlock Text="使用注册后得到的唯一 ID 登录。" Foreground="{DynamicResource SubTextBrush}"
-                                   Margin="0,4,0,14" />
-
-                        <TextBlock Text="唯一 ID" Foreground="{DynamicResource SubTextBrush}" FontSize="12" />
-                        <TextBox Text="{Binding UserId}" Margin="0,5,0,12" />
-
-                        <TextBlock Text="密码" Foreground="{DynamicResource SubTextBrush}" FontSize="12" />
-                        <TextBox Text="{Binding Password}" PasswordChar="●" Margin="0,5,0,16" />
-
-                        <Button Content="登录进入聊天" Command="{Binding LoginCommand}" Height="40" />
+                <!-- 连接配置 -->
+                <Grid ColumnDefinitions="104,*,96" Margin="0,30,0,0">
+                    <StackPanel>
+                        <TextBlock Classes="label" Text="协议" />
+                        <ComboBox ItemsSource="{Binding ServerSchemes}" SelectedItem="{Binding ServerScheme}"
+                                  Margin="0,6,0,0" />
                     </StackPanel>
-
-                    <!-- 注册表单 -->
-                    <StackPanel IsVisible="{Binding IsRegisterMode}">
-                        <TextBlock Text="注册" FontSize="20" FontWeight="Bold" />
-                        <TextBlock Text="昵称允许重复，注册后服务端会生成唯一 ID。" Foreground="{DynamicResource SubTextBrush}"
-                                   Margin="0,4,0,14" />
-
-                        <TextBlock Text="昵称" Foreground="{DynamicResource SubTextBrush}" FontSize="12" />
-                        <TextBox Text="{Binding Nickname}" Margin="0,5,0,12" />
-
-                        <TextBlock Text="密码" Foreground="{DynamicResource SubTextBrush}" FontSize="12" />
-                        <TextBox Text="{Binding Password}" PasswordChar="●" Margin="0,5,0,16" />
-
-                        <Button Content="注册账号" Command="{Binding RegisterCommand}" Height="40" />
+                    <StackPanel Grid.Column="1" Margin="10,0">
+                        <TextBlock Classes="label" Text="服务器" />
+                        <TextBox Text="{Binding ServerHost}" Margin="0,6,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Classes="label" Text="端口" />
+                        <TextBox Text="{Binding ServerPort}" Margin="0,6,0,0" />
                     </StackPanel>
                 </Grid>
-            </Border>
 
-            <TextBlock Text="{Binding Status}" Foreground="{DynamicResource AuthStatusBrush}"
-                       TextWrapping="Wrap" Margin="0,14,0,0" />
-        </StackPanel>
-    </Border>
+                <!-- 登录 / 注册 切换 -->
+                <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,26,0,0">
+                    <Button Classes="tab" Classes.active="{Binding IsLoginMode}"
+                            Content="登录" Command="{Binding ShowLoginCommand}" />
+                    <Button Classes="tab" Classes.active="{Binding IsRegisterMode}"
+                            Content="注册" Command="{Binding ShowRegisterCommand}" />
+                </StackPanel>
+
+                <!-- 登录表单 -->
+                <StackPanel IsVisible="{Binding IsLoginMode}" Margin="0,20,0,0">
+                    <TextBlock Classes="label" Text="唯一 ID" />
+                    <TextBox Text="{Binding UserId}" Margin="0,6,0,0" />
+
+                    <TextBlock Classes="label" Text="密码" Margin="0,16,0,0" />
+                    <TextBox Text="{Binding Password}" PasswordChar="●" Margin="0,6,0,0" />
+
+                    <Button Content="登录进入聊天" Command="{Binding LoginCommand}"
+                            Height="44" Margin="0,24,0,0" HorizontalAlignment="Stretch" />
+                </StackPanel>
+
+                <!-- 注册表单 -->
+                <StackPanel IsVisible="{Binding IsRegisterMode}" Margin="0,20,0,0">
+                    <TextBlock Classes="label" Text="昵称" />
+                    <TextBox Text="{Binding Nickname}" Margin="0,6,0,0" />
+
+                    <TextBlock Classes="label" Text="密码" Margin="0,16,0,0" />
+                    <TextBox Text="{Binding Password}" PasswordChar="●" Margin="0,6,0,0" />
+
+                    <TextBlock Classes="caption-soft" Text="昵称可重复，唯一 ID 由服务端生成。"
+                               TextWrapping="Wrap" Margin="0,10,0,0" />
+
+                    <Button Content="注册账号" Command="{Binding RegisterCommand}"
+                            Height="44" Margin="0,24,0,0" HorizontalAlignment="Stretch" />
+                </StackPanel>
+
+                <!-- 状态提示 -->
+                <TextBlock Classes="caption" Text="{Binding Status}"
+                           TextWrapping="Wrap" Margin="0,22,0,0" />
+            </StackPanel>
+        </Border>
+    </Grid>
 </UserControl>

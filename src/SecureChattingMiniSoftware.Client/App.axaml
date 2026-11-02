@@ -1,48 +1,58 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="SecureChattingMiniSoftware.App"
-             RequestedThemeVariant="Dark">
+             RequestedThemeVariant="Light">
 
-    <!-- 深浅两套调色板。切主题只需要改 RequestedThemeVariant，界面靠 DynamicResource 自动跟着变，
-         不再需要 code-behind 里逐个 SetBrush。 -->
+    <!--
+        设计体系（Claude design language）：
+        浅色 = 奶油画布 #faf9f5 + 暖墨 #141413 + 珊瑚主色 #cc785c + 发丝线 #e6dfd8
+        深色 = 暖近黑 #181715 / 抬升面 #252320（不用冷蓝灰）
+        标题用衬线（Copernicus/Tiempos 不可用时退到 Georgia/Garamond），正文用人文无衬线（Inter/Segoe UI）。
+    -->
     <Application.Resources>
         <ResourceDictionary>
+            <FontFamily x:Key="DisplayFont">Georgia, Tiempos Headline, Garamond, Cambria, Times New Roman, serif</FontFamily>
+            <FontFamily x:Key="BodyFont">Inter, Segoe UI, -apple-system, sans-serif</FontFamily>
+
             <ResourceDictionary.ThemeDictionaries>
-                <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#0B1220" />
-                    <SolidColorBrush x:Key="SurfaceBrush" Color="#111827" />
-                    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#172033" />
-                    <SolidColorBrush x:Key="SidebarBrush" Color="#0F172A" />
-                    <SolidColorBrush x:Key="ChatBackgroundBrush" Color="#0B1220" />
-                    <SolidColorBrush x:Key="BorderLineBrush" Color="#263244" />
-                    <SolidColorBrush x:Key="TextBrush" Color="#E5E7EB" />
-                    <SolidColorBrush x:Key="SubTextBrush" Color="#94A3B8" />
-                    <SolidColorBrush x:Key="PrimaryBrush" Color="#12B7F5" />
-                    <SolidColorBrush x:Key="InputBrush" Color="#0B1220" />
-                    <SolidColorBrush x:Key="InputBorderBrush" Color="#334155" />
-                    <SolidColorBrush x:Key="AuthStatusBrush" Color="#5EEAD4" />
-                    <SolidColorBrush x:Key="WarningBrush" Color="#F59E0B" />
-                    <SolidColorBrush x:Key="BubbleBrush" Color="#172033" />
-                    <SolidColorBrush x:Key="MyBubbleBrush" Color="#14532D" />
-                    <SolidColorBrush x:Key="SystemBubbleBrush" Color="#1E293B" />
-                </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#EAF0F8" />
-                    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#F6FAFF" />
-                    <SolidColorBrush x:Key="SidebarBrush" Color="#F4F8FF" />
-                    <SolidColorBrush x:Key="ChatBackgroundBrush" Color="#EEF4FC" />
-                    <SolidColorBrush x:Key="BorderLineBrush" Color="#E4ECF6" />
-                    <SolidColorBrush x:Key="TextBrush" Color="#111827" />
-                    <SolidColorBrush x:Key="SubTextBrush" Color="#6B7280" />
-                    <SolidColorBrush x:Key="PrimaryBrush" Color="#0EA5E9" />
-                    <SolidColorBrush x:Key="InputBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="InputBorderBrush" Color="#D6DFEA" />
-                    <SolidColorBrush x:Key="AuthStatusBrush" Color="#0F766E" />
-                    <SolidColorBrush x:Key="WarningBrush" Color="#B45309" />
-                    <SolidColorBrush x:Key="BubbleBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="MyBubbleBrush" Color="#DDF7C8" />
-                    <SolidColorBrush x:Key="SystemBubbleBrush" Color="#E6EDF7" />
+                    <SolidColorBrush x:Key="CanvasBrush" Color="#FAF9F5" />
+                    <SolidColorBrush x:Key="SurfaceSoftBrush" Color="#F5F0E8" />
+                    <SolidColorBrush x:Key="SurfaceCardBrush" Color="#EFE9DE" />
+                    <SolidColorBrush x:Key="SurfaceStrongBrush" Color="#E8E0D2" />
+                    <SolidColorBrush x:Key="HairlineBrush" Color="#E6DFD8" />
+                    <SolidColorBrush x:Key="InkBrush" Color="#141413" />
+                    <SolidColorBrush x:Key="BodyBrush" Color="#3D3D3A" />
+                    <SolidColorBrush x:Key="MutedBrush" Color="#6C6A64" />
+                    <SolidColorBrush x:Key="MutedSoftBrush" Color="#8E8B82" />
+                    <SolidColorBrush x:Key="PrimaryBrush" Color="#CC785C" />
+                    <SolidColorBrush x:Key="PrimaryActiveBrush" Color="#A9583E" />
+                    <SolidColorBrush x:Key="OnPrimaryBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SuccessBrush" Color="#5DB872" />
+                    <SolidColorBrush x:Key="WarningBrush" Color="#D4A017" />
+                    <SolidColorBrush x:Key="ErrorBrush" Color="#C64545" />
+                    <SolidColorBrush x:Key="BubbleMineBrush" Color="#EFE9DE" />
+                    <SolidColorBrush x:Key="BubbleOtherBrush" Color="#FAF9F5" />
+                </ResourceDictionary>
+
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="CanvasBrush" Color="#181715" />
+                    <SolidColorBrush x:Key="SurfaceSoftBrush" Color="#1F1E1B" />
+                    <SolidColorBrush x:Key="SurfaceCardBrush" Color="#252320" />
+                    <SolidColorBrush x:Key="SurfaceStrongBrush" Color="#2E2B27" />
+                    <SolidColorBrush x:Key="HairlineBrush" Color="#33302B" />
+                    <SolidColorBrush x:Key="InkBrush" Color="#FAF9F5" />
+                    <SolidColorBrush x:Key="BodyBrush" Color="#D6D1C8" />
+                    <SolidColorBrush x:Key="MutedBrush" Color="#A09D96" />
+                    <SolidColorBrush x:Key="MutedSoftBrush" Color="#7D7A74" />
+                    <SolidColorBrush x:Key="PrimaryBrush" Color="#CC785C" />
+                    <SolidColorBrush x:Key="PrimaryActiveBrush" Color="#E08A6A" />
+                    <SolidColorBrush x:Key="OnPrimaryBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SuccessBrush" Color="#5DB872" />
+                    <SolidColorBrush x:Key="WarningBrush" Color="#E8A55A" />
+                    <SolidColorBrush x:Key="ErrorBrush" Color="#E07B7B" />
+                    <SolidColorBrush x:Key="BubbleMineBrush" Color="#252320" />
+                    <SolidColorBrush x:Key="BubbleOtherBrush" Color="#1F1E1B" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
@@ -51,30 +61,221 @@
     <Application.Styles>
         <FluentTheme />
 
-        <Style Selector="TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <!-- ============ 基础排版 ============ -->
+        <Style Selector="Window">
+            <Setter Property="Background" Value="{DynamicResource CanvasBrush}" />
+            <Setter Property="FontFamily" Value="{DynamicResource BodyFont}" />
         </Style>
 
+        <Style Selector="TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource BodyFont}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+
+        <!-- 衬线大标题：字重 400 + 负字距，这是这套体系的识别点 -->
+        <Style Selector="TextBlock.display">
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontSize" Value="34" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="LetterSpacing" Value="-0.6" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+        </Style>
+
+        <Style Selector="TextBlock.display-sm">
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="LetterSpacing" Value="-0.3" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+        </Style>
+
+        <!-- 大写字距标签（中文没有大小写，靠字距和弱色区分层级） -->
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="LetterSpacing" Value="1.2" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        </Style>
+
+        <Style Selector="TextBlock.caption">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        </Style>
+
+        <Style Selector="TextBlock.caption-soft">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedSoftBrush}" />
+        </Style>
+
+        <!-- ============ 输入框：发丝线 + 8px 圆角 ============ -->
         <Style Selector="TextBox">
-            <Setter Property="Background" Value="{DynamicResource InputBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
+            <Setter Property="FontFamily" Value="{DynamicResource BodyFont}" />
+            <Setter Property="Background" Value="{DynamicResource CanvasBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="FontSize" Value="14" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource InkBrush}" />
             <Setter Property="SelectionBrush" Value="{DynamicResource PrimaryBrush}" />
         </Style>
 
+        <Style Selector="TextBox:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+        </Style>
+
+        <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+        </Style>
+
+        <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="BorderBrush" Value="{DynamicResource MutedSoftBrush}" />
+        </Style>
+
+        <!-- ============ 按钮：默认就是珊瑚主按钮 ============ -->
         <Style Selector="Button">
+            <Setter Property="FontFamily" Value="{DynamicResource BodyFont}" />
             <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="16,8" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="18,0" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="Medium" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+
+        <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource PrimaryActiveBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+        </Style>
+
+        <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource PrimaryActiveBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+        </Style>
+
+        <!-- 次要按钮：奶油底 + 发丝线 -->
+        <Style Selector="Button.secondary">
+            <Setter Property="Background" Value="{DynamicResource CanvasBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+
+        <Style Selector="Button.secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceSoftBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+        </Style>
+
+        <!-- 文字按钮：无底无边 -->
+        <Style Selector="Button.ghost">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+
+        <Style Selector="Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceSoftBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+        </Style>
+
+        <Style Selector="Button.ghost.danger">
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+        </Style>
+
+        <Style Selector="Button.ghost.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceSoftBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+        </Style>
+
+        <!-- 圆形图标按钮 -->
+        <Style Selector="Button.icon">
+            <Setter Property="Background" Value="{DynamicResource CanvasBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontSize" Value="15" />
+        </Style>
+
+        <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceCardBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+        </Style>
+
+        <!-- 分类标签页：选中才有底色 -->
+        <Style Selector="Button.tab">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+
+        <Style Selector="Button.tab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceSoftBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+        </Style>
+
+        <Style Selector="Button.tab.active">
+            <Setter Property="Background" Value="{DynamicResource SurfaceStrongBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+        </Style>
+
+        <Style Selector="Button.tab.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceStrongBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+        </Style>
+
+        <!-- ============ 下拉框 ============ -->
+        <Style Selector="ComboBox">
+            <Setter Property="FontFamily" Value="{DynamicResource BodyFont}" />
+            <Setter Property="Background" Value="{DynamicResource CanvasBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+
+        <!-- ============ 列表：扁平行 + 选中底色 ============ -->
+        <Style Selector="ListBox">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="8" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+
+        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceSoftBrush}" />
+        </Style>
+
+        <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceCardBrush}" />
         </Style>
     </Application.Styles>
 </Application>

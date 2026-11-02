@@ -28,6 +28,5 @@ public partial class MainWindow : Window
 
         var switchToDark = app.ActualThemeVariant != ThemeVariant.Dark;
         app.RequestedThemeVariant = switchToDark ? ThemeVariant.Dark : ThemeVariant.Light;
-        ThemeToggleButton.Content = switchToDark ? "浅色" : "深色";
     }
 }
