@@ -1,0 +1,33 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:SecureChattingMiniSoftware.ViewModels"
+        mc:Ignorable="d"
+        d:DesignWidth="1120" d:DesignHeight="720"
+        x:Class="SecureChattingMiniSoftware.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="Secure Chat"
+        Width="1120" Height="720" MinWidth="980" MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        Background="#0B1220">
+
+    <Grid RowDefinitions="Auto,*">
+        <StackPanel Grid.Row="0" Margin="28,22,28,0" Spacing="6">
+            <TextBlock Text="Secure Chat" FontSize="26" FontWeight="Bold" Foreground="#E5E7EB" />
+            <TextBlock Text="Avalonia 骨架 · 第 1 步：工程 + 依赖注入 + MVVM Toolkit"
+                       FontSize="13" Foreground="#94A3B8" />
+        </StackPanel>
+
+        <Border Grid.Row="1" Margin="28,20,28,28" Padding="28" CornerRadius="16"
+                Background="#111827" BorderBrush="#263244" BorderThickness="1">
+            <StackPanel Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock Text="{Binding StatusText}" Foreground="#5EEAD4"
+                           TextWrapping="Wrap" TextAlignment="Center" />
+                <Button Content="{Binding ButtonText}"
+                        Command="{Binding PingCommand}"
+                        HorizontalAlignment="Center" Padding="20,9" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
