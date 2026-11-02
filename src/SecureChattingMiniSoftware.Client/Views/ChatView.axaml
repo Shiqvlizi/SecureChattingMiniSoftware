@@ -57,9 +57,11 @@
 
                 <!-- 添加好友 -->
                 <StackPanel Grid.Row="1" Margin="0,28,0,0">
-                    <Grid ColumnDefinitions="*,Auto">
+                    <Grid ColumnDefinitions="*,Auto,Auto">
                         <TextBlock Classes="label" Text="好友" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Classes="ghost" Content="添加"
+                        <Button Grid.Column="1" Classes="ghost" Content="刷新" Margin="0,0,2,0"
+                                Command="{Binding RefreshFriendsCommand}" />
+                        <Button Grid.Column="2" Classes="ghost" Content="添加"
                                 Command="{Binding AddFriendCommand}" />
                     </Grid>
                     <TextBox Text="{Binding FriendLookupId}" PlaceholderText="对方唯一 ID" Margin="0,8,0,0" />
@@ -70,14 +72,10 @@
                 </StackPanel>
 
                 <!-- 好友申请 -->
-                <StackPanel Grid.Row="2" Margin="0,22,0,0" IsVisible="{Binding HasFriendRequests}">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Classes="label" Text="好友申请" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Classes="ghost" Content="刷新"
-                                Command="{Binding RefreshRequestsCommand}" />
-                    </Grid>
+                <StackPanel Grid.Row="2" Margin="0,22,0,0" IsVisible="{Binding Requests.HasItems}">
+                    <TextBlock Classes="label" Text="好友申请" VerticalAlignment="Center" />
 
-                    <ItemsControl ItemsSource="{Binding FriendRequests}" Margin="0,8,0,0">
+                    <ItemsControl ItemsSource="{Binding Requests.Items}" Margin="0,8,0,0">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="models:FriendRequestItem">
                                 <Border Background="{DynamicResource SurfaceCardBrush}" CornerRadius="8"
@@ -91,11 +89,11 @@
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
                                             <Button Classes="ghost" Content="拒绝"
-                                                    Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).RejectRequestCommand}"
+                                                    Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).Requests.RejectCommand}"
                                                     CommandParameter="{Binding}" />
                                             <Button Content="同意" Height="28" MinHeight="28" Padding="10,0"
                                                     FontSize="12"
-                                                    Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).AcceptRequestCommand}"
+                                                    Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).Requests.AcceptCommand}"
                                                     CommandParameter="{Binding}" />
                                         </StackPanel>
                                     </Grid>

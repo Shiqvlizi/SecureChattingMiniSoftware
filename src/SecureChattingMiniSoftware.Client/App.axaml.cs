@@ -39,6 +39,7 @@ public partial class App : Application
         services.AddSingleton<ChatConnection>();
 
         services.AddSingleton<AuthViewModel>();
+        services.AddSingleton<FriendRequestsViewModel>();
         services.AddSingleton<ChatViewModel>();
         services.AddSingleton<MainViewModel>();
 

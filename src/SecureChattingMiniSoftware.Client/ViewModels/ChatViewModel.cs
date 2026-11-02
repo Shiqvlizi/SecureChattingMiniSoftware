@@ -41,13 +41,6 @@ public partial class ChatViewModel : ObservableObject
     [ObservableProperty]
     private ObservableCollection<ContactItem> _contacts = new();
 
-    /// <summary>收到但还没处理的好友申请。</summary>
-    [ObservableProperty]
-    private ObservableCollection<FriendRequestItem> _friendRequests = new();
-
-    [ObservableProperty]
-    private bool _hasFriendRequests;
-
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
     private ContactItem? _selectedContact;
@@ -75,15 +68,22 @@ public partial class ChatViewModel : ObservableObject
         ServerApi api,
         ChatConnection connection,
         CryptoService crypto,
-        ConversationStore conversations)
+        ConversationStore conversations,
+        FriendRequestsViewModel requests)
     {
         _api = api;
         _connection = connection;
         _crypto = crypto;
         _conversations = conversations;
+        Requests = requests;
+        Requests.StatusReported += status => FriendStatus = status;
+        Requests.FriendAccepted += OnFriendAccepted;
         _connection.MessageReceived += OnMessageReceived;
         _connection.StateChanged += OnConnectionStateChanged;
     }
+
+    /// <summary>侧栏的好友申请区块。它只负责申请本身，联系人仍由这里管。</summary>
+    public FriendRequestsViewModel Requests { get; }
 
     /// <summary>登录成功后进入聊天页：加载好友与本地记录、上传公钥、建立实时连接。</summary>
     public async Task EnterAsync(Session session)
@@ -93,8 +93,7 @@ public partial class ChatViewModel : ObservableObject
         UserId = session.UserId;
 
         Contacts.Clear();
-        FriendRequests.Clear();
-        HasFriendRequests = false;
+        Requests.Reset();
         _conversations.Reset();
         SelectedContact = null;
         Messages = new ObservableCollection<ChatMessageItem>
@@ -104,7 +103,7 @@ public partial class ChatViewModel : ObservableObject
         ConnectionStatus = "准备连接…";
 
         await LoadFriendsAsync(session);
-        await LoadFriendRequestsAsync(session);
+        await Requests.LoadAsync(session);
         await RestoreHistoryAsync(session);
 
         // 私钥不出本机，公钥要先交给服务端，别人才能给你加密。
@@ -173,60 +172,17 @@ public partial class ChatViewModel : ObservableObject
         FriendStatus = $"好友申请已发送给 {result.Value.Friend?.Nickname ?? friendId}，等对方同意。";
     }
 
-    /// <summary>同意一条好友申请：服务端建立双向关系，客户端补进联系人。</summary>
+    /// <summary>手动刷新好友和申请。对方同意你的申请后，靠这个把新好友拉进来（目前没有推送）。</summary>
     [RelayCommand]
-    private async Task AcceptRequestAsync(FriendRequestItem? request)
+    private async Task RefreshFriendsAsync()
     {
-        if (_session is null || request is null)
+        if (_session is null)
         {
             return;
         }
 
-        var result = await _api.AcceptFriendRequestAsync(_session.BaseUrl, _session.UserId, _session.Token, request.UserId);
-        if (!result.IsSuccess || result.Value is null)
-        {
-            FriendStatus = $"同意失败：{result.Error}";
-            return;
-        }
-
-        RemoveRequest(request);
-        var contact = ContactItem.FromProfile(result.Value);
-        if (Contacts.All(existing => existing.UserId != contact.UserId))
-        {
-            Contacts.Add(contact);
-        }
-
-        SelectedContact = contact;
-        FriendStatus = $"已添加好友：{contact.Name}";
-    }
-
-    /// <summary>拒绝一条好友申请：只清掉申请，不建立任何关系。</summary>
-    [RelayCommand]
-    private async Task RejectRequestAsync(FriendRequestItem? request)
-    {
-        if (_session is null || request is null)
-        {
-            return;
-        }
-
-        var error = await _api.RejectFriendRequestAsync(_session.BaseUrl, _session.UserId, _session.Token, request.UserId);
-        if (error is not null)
-        {
-            FriendStatus = $"拒绝失败：{error}";
-            return;
-        }
-
-        RemoveRequest(request);
-        FriendStatus = $"已拒绝 {request.Name} 的好友申请。";
-    }
-
-    [RelayCommand]
-    private async Task RefreshRequestsAsync()
-    {
-        if (_session is not null)
-        {
-            await LoadFriendRequestsAsync(_session);
-        }
+        await LoadFriendsAsync(_session);
+        await Requests.LoadAsync(_session);
     }
 
     [RelayCommand(CanExecute = nameof(CanSend))]
@@ -377,31 +333,17 @@ public partial class ChatViewModel : ObservableObject
             : $"已加载 {result.Value.Count} 个好友。";
     }
 
-    private async Task LoadFriendRequestsAsync(Session session)
+    /// <summary>好友申请被同意：把对方加进联系人并选中，开始聊天。</summary>
+    private void OnFriendAccepted(UserProfileResponse profile)
     {
-        var result = await _api.GetFriendRequestsAsync(session.BaseUrl, session.UserId, session.Token);
-        if (!result.IsSuccess || result.Value is null)
+        var contact = ContactItem.FromProfile(profile);
+        if (Contacts.All(existing => existing.UserId != contact.UserId))
         {
-            FriendStatus = $"好友申请加载失败：{result.Error}";
-            return;
+            Contacts.Add(contact);
         }
 
-        FriendRequests.Clear();
-        foreach (var request in result.Value)
-        {
-            FriendRequests.Add(FriendRequestItem.FromIncoming(request));
-        }
-
-        RefreshRequestState();
+        SelectedContact = contact;
     }
-
-    private void RemoveRequest(FriendRequestItem request)
-    {
-        FriendRequests.Remove(request);
-        RefreshRequestState();
-    }
-
-    private void RefreshRequestState() => HasFriendRequests = FriendRequests.Count > 0;
 
     private async Task RestoreHistoryAsync(Session session)
     {
