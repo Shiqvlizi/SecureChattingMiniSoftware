@@ -14,6 +14,7 @@ public partial class ChatViewModel : ObservableObject
 {
     private readonly ServerApi _api;
     private readonly ChatConnection _connection;
+    private readonly CryptoService _crypto;
     private readonly Dictionary<string, ObservableCollection<ChatMessageItem>> _conversations = new();
 
     private Session? _session;
@@ -53,10 +54,11 @@ public partial class ChatViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
     private string _outgoingMessage = string.Empty;
 
-    public ChatViewModel(ServerApi api, ChatConnection connection)
+    public ChatViewModel(ServerApi api, ChatConnection connection, CryptoService crypto)
     {
         _api = api;
         _connection = connection;
+        _crypto = crypto;
         _connection.MessageReceived += OnMessageReceived;
         _connection.StateChanged += OnConnectionStateChanged;
     }
@@ -76,8 +78,17 @@ public partial class ChatViewModel : ObservableObject
             ChatMessageItem.System($"{session.Nickname} 已登录。请在左侧添加好友并选择聊天对象。")
         };
         FriendStatus = "可以通过好友唯一 ID 添加联系人。";
-        ConnectionStatus = "正在连接实时服务…";
 
+        // 私钥不出本机，公钥要先交给服务端，别人才能给你加密。
+        ConnectionStatus = "正在上传公钥…";
+        var keyError = await _api.PublishPublicKeyAsync(
+            session.ServerHost, session.ServerPort, session.UserId, session.Token, _crypto.PublicKey);
+        if (keyError is not null)
+        {
+            FriendStatus = $"公钥上传失败：{keyError}；别人暂时无法给你发加密消息。";
+        }
+
+        ConnectionStatus = "正在连接实时服务…";
         await _connection.ConnectAsync(session);
     }
 
@@ -133,7 +144,12 @@ public partial class ChatViewModel : ObservableObject
             return;
         }
 
-        var error = await _connection.SendPrivateMessageAsync(_session, SelectedContact.UserId, text);
+        if (!await EnsureRecipientKeyAsync(SelectedContact))
+        {
+            return;
+        }
+
+        var error = await _connection.SendPrivateMessageAsync(_session, SelectedContact.UserId, text, SelectedContact.PublicKey!);
         if (error is not null)
         {
             Messages.Add(ChatMessageItem.System($"发送失败：{error}"));
@@ -142,6 +158,36 @@ public partial class ChatViewModel : ObservableObject
 
         GetConversation(SelectedContact.UserId).Add(ChatMessageItem.Mine(Nickname, text));
         OutgoingMessage = string.Empty;
+    }
+
+    /// <summary>确保拿到对方公钥：加好友时已经带回来，陌生人来消息的情况需要补查一次。</summary>
+    private async Task<bool> EnsureRecipientKeyAsync(ContactItem contact)
+    {
+        if (!string.IsNullOrWhiteSpace(contact.PublicKey))
+        {
+            return true;
+        }
+
+        if (_session is null)
+        {
+            return false;
+        }
+
+        var result = await _api.GetProfileAsync(_session.ServerHost, _session.ServerPort, contact.UserId);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            FriendStatus = $"拿不到对方公钥：{result.Error}";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(result.Value.PublicKey))
+        {
+            FriendStatus = "对方还没上传公钥，等他登录一次后你才能加密发送。";
+            return false;
+        }
+
+        contact.PublicKey = result.Value.PublicKey;
+        return true;
     }
 
     private bool CanSend()

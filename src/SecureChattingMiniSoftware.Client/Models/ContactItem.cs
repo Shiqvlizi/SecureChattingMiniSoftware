@@ -26,6 +26,9 @@ public sealed partial class ContactItem : ObservableObject
     /// <summary>头像上显示的首字（中文取第一个字，英文取首字母）。</summary>
     public string Initial { get; }
 
+    /// <summary>对方的 RSA 公钥（Base64）。好友资料里带回来；为空说明对方还没登录上传过公钥。</summary>
+    public string? PublicKey { get; set; }
+
     public static ContactItem FromProfile(UserProfileResponse profile)
-        => new(profile.UserId, profile.Nickname);
+        => new(profile.UserId, profile.Nickname) { PublicKey = profile.PublicKey };
 }

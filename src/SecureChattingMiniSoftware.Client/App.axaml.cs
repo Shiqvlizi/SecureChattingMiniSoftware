@@ -32,6 +32,7 @@ public partial class App : Application
         var services = new ServiceCollection();
 
         services.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(15) });
+        services.AddSingleton<CryptoService>();
         services.AddSingleton<ServerApi>();
         services.AddSingleton<ChatConnection>();
 

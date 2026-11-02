@@ -27,6 +27,32 @@ public sealed class ServerApi(HttpClient http)
             new LoginUserRequest(userId, password),
             cancellationToken);
 
+    /// <summary>登录后把自己的公钥交给服务端保存，别人才能给你加密。返回 null 表示成功。</summary>
+    public async Task<string?> PublishPublicKeyAsync(
+        string host, int port, string userId, string token, string publicKey, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var response = await http
+                .PostAsJsonAsync(
+                    Url(host, port, "/api/users/public-key"),
+                    new PublishPublicKeyRequest(userId, token, publicKey),
+                    JsonOptions,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            return response.IsSuccessStatusCode ? null : $"服务端返回 {response.StatusCode}";
+        }
+        catch (HttpRequestException ex)
+        {
+            return $"无法连接服务端：{ex.Message}";
+        }
+        catch (TaskCanceledException)
+        {
+            return "请求超时。";
+        }
+    }
+
     public async Task<ApiResult<UserProfileResponse>> GetProfileAsync(
         string host, int port, string userId, CancellationToken cancellationToken = default)
     {

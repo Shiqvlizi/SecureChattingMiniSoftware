@@ -10,8 +10,25 @@ public sealed record LoginUserRequest(string UserId, string Password);
 
 public sealed record LoginUserResponse(string UserId, string SessionToken, string Nickname);
 
-public sealed record UserProfileResponse(string UserId, string Nickname);
+public sealed record UserProfileResponse(string UserId, string Nickname, string? PublicKey);
 
+public sealed record PublishPublicKeyRequest(string UserId, string SessionToken, string PublicKey);
+
+/// <summary>
+/// 一条加密消息的信封（与服务端同名 record 对应）。
+/// 服务端只转发这四个 Base64 字段，看不到正文，也看不到 AES 会话密钥。
+/// </summary>
+public sealed record EncryptedPayload(string CipherText, string EncryptedKey, string Nonce, string Tag);
+
+/// <summary>SignalR 上收到的原始密文消息；解密后由 <see cref="ChatConnection"/> 转成 IncomingChatMessage。</summary>
+public sealed record IncomingEncryptedMessage(
+    string FromUserId,
+    string FromNickname,
+    string ToUserId,
+    EncryptedPayload Payload,
+    DateTimeOffset SentAt);
+
+/// <summary>解密后的消息，ViewModel 只认识这个。</summary>
 public sealed record IncomingChatMessage(
     string FromUserId,
     string FromNickname,
