@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Security.Cryptography;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SecureChattingMiniSoftware.Models;
@@ -8,8 +7,9 @@ using SecureChattingMiniSoftware.Services;
 namespace SecureChattingMiniSoftware.ViewModels;
 
 /// <summary>
-/// 聊天页 ViewModel：联系人（从服务端好友关系加载）、会话切换、加好友、发消息、本地加密记录。
-/// 网络与加密细节都在 ServerApi / ChatConnection / ChatHistoryStore / CryptoService 里，这里只做编排。
+/// 聊天页 ViewModel：联系人（从服务端好友关系加载）、会话切换、加好友、发消息。
+/// 消息容器与本地加密落盘在 <see cref="ConversationStore"/>，网络在 ServerApi / ChatConnection，
+/// 加密在 CryptoService —— 这里只做界面状态与命令编排。
 /// </summary>
 public partial class ChatViewModel : ObservableObject
 {
@@ -19,8 +19,7 @@ public partial class ChatViewModel : ObservableObject
     private readonly ServerApi _api;
     private readonly ChatConnection _connection;
     private readonly CryptoService _crypto;
-    private readonly ChatHistoryStore _history;
-    private readonly Dictionary<string, ObservableCollection<ChatMessageItem>> _conversations = new();
+    private readonly ConversationStore _conversations;
 
     private Session? _session;
 
@@ -63,12 +62,12 @@ public partial class ChatViewModel : ObservableObject
         ServerApi api,
         ChatConnection connection,
         CryptoService crypto,
-        ChatHistoryStore history)
+        ConversationStore conversations)
     {
         _api = api;
         _connection = connection;
         _crypto = crypto;
-        _history = history;
+        _conversations = conversations;
         _connection.MessageReceived += OnMessageReceived;
         _connection.StateChanged += OnConnectionStateChanged;
     }
@@ -81,7 +80,7 @@ public partial class ChatViewModel : ObservableObject
         UserId = session.UserId;
 
         Contacts.Clear();
-        _conversations.Clear();
+        _conversations.Reset();
         SelectedContact = null;
         Messages = new ObservableCollection<ChatMessageItem>
         {
@@ -90,7 +89,7 @@ public partial class ChatViewModel : ObservableObject
         ConnectionStatus = "准备连接…";
 
         await LoadFriendsAsync(session);
-        await LoadHistoryAsync(session);
+        await RestoreHistoryAsync(session);
 
         // 私钥不出本机，公钥要先交给服务端，别人才能给你加密。
         var keyError = await _api.PublishPublicKeyAsync(session.BaseUrl, session.UserId, session.Token, _crypto.PublicKey);
@@ -141,7 +140,7 @@ public partial class ChatViewModel : ObservableObject
         var contact = ContactItem.FromProfile(result.Value);
         Contacts.Add(contact);
         SelectedContact = contact;
-        GetConversation(contact.UserId).Add(ChatMessageItem.System($"已添加好友 {contact.Name}，可以开始聊天。"));
+        _conversations.Append(contact.UserId, ChatMessageItem.System($"已添加好友 {contact.Name}，可以开始聊天。"));
         FriendLookupId = string.Empty;
         FriendStatus = $"已添加好友：{contact.Name}";
     }
@@ -174,9 +173,8 @@ public partial class ChatViewModel : ObservableObject
             return;
         }
 
-        GetConversation(contactUserId).Add(ChatMessageItem.Mine(Nickname, text));
+        _conversations.Append(contactUserId, ChatMessageItem.Mine(Nickname, text));
         OutgoingMessage = string.Empty;
-        PersistInBackground(contactUserId);
     }
 
     private bool CanSend()
@@ -200,7 +198,7 @@ public partial class ChatViewModel : ObservableObject
 
         ChatTitle = value.Name;
         ChatSubtitle = value.UserId;
-        Messages = GetConversation(value.UserId);
+        Messages = _conversations.Get(value.UserId);
     }
 
     private async Task LoadFriendsAsync(Session session)
@@ -223,25 +221,16 @@ public partial class ChatViewModel : ObservableObject
             : $"已加载 {result.Value.Count} 个好友。";
     }
 
-    private async Task LoadHistoryAsync(Session session)
+    private async Task RestoreHistoryAsync(Session session)
     {
-        if (!_history.IsUnlocked)
+        var restoredContactIds = await _conversations.RestoreAsync();
+        if (restoredContactIds.Count == 0)
         {
             return;
         }
 
-        var saved = await _history.LoadAsync();
-        foreach (var (contactUserId, items) in saved)
-        {
-            var conversation = GetConversation(contactUserId);
-            foreach (var item in items)
-            {
-                conversation.Add(item);
-            }
-        }
-
         // 有历史但好友关系里没有的（比如对方把自己删了），补进联系人，别让记录读不出来。
-        foreach (var contactUserId in saved.Keys)
+        foreach (var contactUserId in restoredContactIds)
         {
             if (Contacts.Any(contact => contact.UserId == contactUserId))
             {
@@ -301,49 +290,12 @@ public partial class ChatViewModel : ObservableObject
             return;
         }
 
-        var contact = Contacts.FirstOrDefault(item => item.UserId == partnerId);
-        if (contact is null)
+        if (Contacts.FirstOrDefault(item => item.UserId == partnerId) is null)
         {
-            contact = new ContactItem(partnerId, message.FromNickname);
-            Contacts.Add(contact);
+            Contacts.Add(new ContactItem(partnerId, message.FromNickname));
             FriendStatus = $"收到来自 {message.FromNickname} 的消息，已加入联系人。";
         }
 
-        GetConversation(partnerId).Add(ChatMessageItem.Other(message.FromNickname, message.Content));
-        PersistInBackground(partnerId);
-    }
-
-    /// <summary>把某个会话的本地加密记录写盘。失败只影响“下次能不能恢复”，不该打扰用户。</summary>
-    private void PersistInBackground(string contactUserId)
-    {
-        if (!_history.IsUnlocked)
-        {
-            return;
-        }
-
-        _ = SaveAsync(contactUserId);
-
-        async Task SaveAsync(string userId)
-        {
-            try
-            {
-                await _history.SaveAsync(userId, GetConversation(userId));
-            }
-            catch (Exception ex) when (ex is IOException or CryptographicException or UnauthorizedAccessException)
-            {
-                // 磁盘/权限问题：静默降级，下次消息再试。
-            }
-        }
-    }
-
-    private ObservableCollection<ChatMessageItem> GetConversation(string contactUserId)
-    {
-        if (!_conversations.TryGetValue(contactUserId, out var conversation))
-        {
-            conversation = new ObservableCollection<ChatMessageItem>();
-            _conversations[contactUserId] = conversation;
-        }
-
-        return conversation;
+        _conversations.Append(partnerId, ChatMessageItem.Other(message.FromNickname, message.Content));
     }
 }
