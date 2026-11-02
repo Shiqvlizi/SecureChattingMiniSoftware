@@ -12,9 +12,11 @@ public sealed record LoginUserResponse(string UserId, string SessionToken, strin
 
 public sealed record UserProfileResponse(string UserId, string Nickname, string? PublicKey);
 
-public sealed record ChangeNicknameRequest(string UserId, string SessionToken, string NewNickname);
+public sealed record ChangeNicknameRequest(string UserId, string NewNickname);
 
-public sealed record PublishPublicKeyRequest(string UserId, string SessionToken, string PublicKey);
+public sealed record PublishPublicKeyRequest(string UserId, string PublicKey);
+
+public sealed record AddFriendRequest(string OwnerUserId, string FriendUserId);
 
 public sealed record ApiError(string Message);
 

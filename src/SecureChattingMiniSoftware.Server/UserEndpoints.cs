@@ -1,8 +1,8 @@
 namespace SecureChattingMiniSoftware.Server;
 
 /// <summary>
-/// 用户相关 HTTP 接口的映射。这里的代码只做三件事：校验入参、调用存储层、把结果翻译成 HTTP 状态码。
-/// 鉴权用 <see cref="SessionStore"/> 判 Token，业务数据用 <see cref="UserStore"/>，两者互不认识。
+/// 用户与好友相关 HTTP 端点。这里的代码只做三件事：校验入参、调用存储层、把结果翻译成 HTTP 状态码。
+/// 鉴权统一走 <c>Authorization: Bearer</c>（见 <see cref="TokenAccess"/>），Token 不出现在 URL 里。
 /// </summary>
 public static class UserEndpoints
 {
@@ -31,14 +31,24 @@ public static class UserEndpoints
             return Results.Ok(new RegisterUserResponse(user.UserId, user.Nickname));
         }).RequireRateLimiting(RateLimiting.AuthPolicy);
 
-        app.MapPost("/api/users/login", (LoginUserRequest request, UserStore users, SessionStore sessions) =>
+        app.MapPost("/api/users/login", (LoginUserRequest request, UserStore users, SessionStore sessions, LoginThrottle throttle) =>
         {
             var userId = request.UserId?.Trim() ?? string.Empty;
+
+            if (throttle.IsLocked(userId, out var remaining))
+            {
+                return Results.Json(
+                    new ApiError($"该账号登录失败次数过多，请 {Math.Ceiling(remaining.TotalSeconds)} 秒后再试。"),
+                    statusCode: StatusCodes.Status429TooManyRequests);
+            }
+
             if (!users.VerifyPassword(userId, request.Password ?? string.Empty))
             {
+                throttle.RecordFailure(userId);
                 return Results.Unauthorized();
             }
 
+            throttle.Reset(userId);
             var token = sessions.Create(userId);
             return Results.Ok(new LoginUserResponse(userId, token, users.GetNickname(userId) ?? userId));
         }).RequireRateLimiting(RateLimiting.AuthPolicy);
@@ -49,12 +59,12 @@ public static class UserEndpoints
             return profile is null ? Results.NotFound() : Results.Ok(profile);
         });
 
-        app.MapPost("/api/users/nickname", async (ChangeNicknameRequest request, UserStore users, SessionStore sessions) =>
+        app.MapPost("/api/users/nickname", async (ChangeNicknameRequest request, HttpContext http, UserStore users, SessionStore sessions) =>
         {
             var userId = request.UserId?.Trim() ?? string.Empty;
             var newNickname = request.NewNickname?.Trim() ?? string.Empty;
 
-            if (string.IsNullOrWhiteSpace(newNickname) || !sessions.IsValid(userId, request.SessionToken?.Trim() ?? string.Empty))
+            if (string.IsNullOrWhiteSpace(newNickname) || !sessions.IsValid(userId, TokenAccess.ReadToken(http) ?? string.Empty))
             {
                 return Results.Unauthorized();
             }
@@ -64,18 +74,60 @@ public static class UserEndpoints
         });
 
         // 客户端登录后上传自己的 RSA 公钥（私钥永远不出客户端）。
-        app.MapPost("/api/users/public-key", async (PublishPublicKeyRequest request, UserStore users, SessionStore sessions) =>
+        app.MapPost("/api/users/public-key", async (PublishPublicKeyRequest request, HttpContext http, UserStore users, SessionStore sessions) =>
         {
             var userId = request.UserId?.Trim() ?? string.Empty;
             var publicKey = request.PublicKey ?? string.Empty;
 
-            if (string.IsNullOrWhiteSpace(publicKey) || !sessions.IsValid(userId, request.SessionToken?.Trim() ?? string.Empty))
+            if (string.IsNullOrWhiteSpace(publicKey) || !sessions.IsValid(userId, TokenAccess.ReadToken(http) ?? string.Empty))
             {
                 return Results.Unauthorized();
             }
 
             var ok = await users.SetPublicKeyAsync(userId, publicKey);
             return ok ? Results.Ok() : Results.Unauthorized();
+        });
+
+        // 好友列表：带昵称和公钥，客户端登录后直接用它填联系人列表。
+        app.MapGet("/api/users/{userId}/friends", (string userId, HttpContext http, UserStore users, FriendStore friends, SessionStore sessions) =>
+        {
+            var ownerUserId = userId.Trim();
+            if (!sessions.IsValid(ownerUserId, TokenAccess.ReadToken(http) ?? string.Empty))
+            {
+                return Results.Unauthorized();
+            }
+
+            var profiles = friends.GetFriendIds(ownerUserId)
+                .Select(users.GetProfile)
+                .Where(profile => profile is not null)
+                .ToArray();
+
+            return Results.Ok(profiles);
+        });
+
+        app.MapPost("/api/users/friends", async (AddFriendRequest request, HttpContext http, UserStore users, FriendStore friends, SessionStore sessions) =>
+        {
+            var ownerUserId = request.OwnerUserId?.Trim() ?? string.Empty;
+            var friendUserId = request.FriendUserId?.Trim() ?? string.Empty;
+
+            if (!sessions.IsValid(ownerUserId, TokenAccess.ReadToken(http) ?? string.Empty))
+            {
+                return Results.Unauthorized();
+            }
+
+            if (ownerUserId == friendUserId)
+            {
+                return Results.BadRequest(new ApiError("不能添加自己。"));
+            }
+
+            var profile = users.GetProfile(friendUserId);
+            if (profile is null)
+            {
+                return Results.NotFound();
+            }
+
+            await friends.AddAsync(ownerUserId, friendUserId);
+            return Results.Ok(profile);
         });
     }
 }

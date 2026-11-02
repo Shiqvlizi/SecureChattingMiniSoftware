@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Security.Cryptography;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SecureChattingMiniSoftware.Models;
@@ -7,8 +8,8 @@ using SecureChattingMiniSoftware.Services;
 namespace SecureChattingMiniSoftware.ViewModels;
 
 /// <summary>
-/// 聊天页 ViewModel：联系人、会话切换、加好友、发消息。
-/// 网络细节全部在 ServerApi / ChatConnection 里，这里只做界面状态编排。
+/// 聊天页 ViewModel：联系人（从服务端好友关系加载）、会话切换、加好友、发消息、本地加密记录。
+/// 网络与加密细节都在 ServerApi / ChatConnection / ChatHistoryStore / CryptoService 里，这里只做编排。
 /// </summary>
 public partial class ChatViewModel : ObservableObject
 {
@@ -18,6 +19,7 @@ public partial class ChatViewModel : ObservableObject
     private readonly ServerApi _api;
     private readonly ChatConnection _connection;
     private readonly CryptoService _crypto;
+    private readonly ChatHistoryStore _history;
     private readonly Dictionary<string, ObservableCollection<ChatMessageItem>> _conversations = new();
 
     private Session? _session;
@@ -57,16 +59,21 @@ public partial class ChatViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
     private string _outgoingMessage = string.Empty;
 
-    public ChatViewModel(ServerApi api, ChatConnection connection, CryptoService crypto)
+    public ChatViewModel(
+        ServerApi api,
+        ChatConnection connection,
+        CryptoService crypto,
+        ChatHistoryStore history)
     {
         _api = api;
         _connection = connection;
         _crypto = crypto;
+        _history = history;
         _connection.MessageReceived += OnMessageReceived;
         _connection.StateChanged += OnConnectionStateChanged;
     }
 
-    /// <summary>登录成功后进入聊天页：初始化会话、清空历史、建立实时连接。</summary>
+    /// <summary>登录成功后进入聊天页：加载好友与本地记录、上传公钥、建立实时连接。</summary>
     public async Task EnterAsync(Session session)
     {
         _session = session;
@@ -80,12 +87,13 @@ public partial class ChatViewModel : ObservableObject
         {
             ChatMessageItem.System($"{session.Nickname} 已登录。请在左侧添加好友并选择聊天对象。")
         };
-        FriendStatus = "可以通过好友唯一 ID 添加联系人。";
+        ConnectionStatus = "准备连接…";
+
+        await LoadFriendsAsync(session);
+        await LoadHistoryAsync(session);
 
         // 私钥不出本机，公钥要先交给服务端，别人才能给你加密。
-        ConnectionStatus = "正在上传公钥…";
-        var keyError = await _api.PublishPublicKeyAsync(
-            session.ServerHost, session.ServerPort, session.UserId, session.Token, _crypto.PublicKey);
+        var keyError = await _api.PublishPublicKeyAsync(session.BaseUrl, session.UserId, session.Token, _crypto.PublicKey);
         if (keyError is not null)
         {
             FriendStatus = $"公钥上传失败：{keyError}；别人暂时无法给你发加密消息。";
@@ -123,7 +131,7 @@ public partial class ChatViewModel : ObservableObject
             return;
         }
 
-        var result = await _api.GetProfileAsync(_session.ServerHost, _session.ServerPort, friendId);
+        var result = await _api.AddFriendAsync(_session.BaseUrl, _session.UserId, _session.Token, friendId);
         if (!result.IsSuccess || result.Value is null)
         {
             FriendStatus = $"添加失败：{result.Error}";
@@ -158,45 +166,17 @@ public partial class ChatViewModel : ObservableObject
             return;
         }
 
-        var error = await _connection.SendPrivateMessageAsync(_session, SelectedContact.UserId, text, SelectedContact.PublicKey!);
+        var contactUserId = SelectedContact.UserId;
+        var error = await _connection.SendPrivateMessageAsync(_session, contactUserId, text, SelectedContact.PublicKey!);
         if (error is not null)
         {
             Messages.Add(ChatMessageItem.System($"发送失败：{error}"));
             return;
         }
 
-        GetConversation(SelectedContact.UserId).Add(ChatMessageItem.Mine(Nickname, text));
+        GetConversation(contactUserId).Add(ChatMessageItem.Mine(Nickname, text));
         OutgoingMessage = string.Empty;
-    }
-
-    /// <summary>确保拿到对方公钥：加好友时已经带回来，陌生人来消息的情况需要补查一次。</summary>
-    private async Task<bool> EnsureRecipientKeyAsync(ContactItem contact)
-    {
-        if (!string.IsNullOrWhiteSpace(contact.PublicKey))
-        {
-            return true;
-        }
-
-        if (_session is null)
-        {
-            return false;
-        }
-
-        var result = await _api.GetProfileAsync(_session.ServerHost, _session.ServerPort, contact.UserId);
-        if (!result.IsSuccess || result.Value is null)
-        {
-            FriendStatus = $"拿不到对方公钥：{result.Error}";
-            return false;
-        }
-
-        if (string.IsNullOrWhiteSpace(result.Value.PublicKey))
-        {
-            FriendStatus = "对方还没上传公钥，等他登录一次后你才能加密发送。";
-            return false;
-        }
-
-        contact.PublicKey = result.Value.PublicKey;
-        return true;
+        PersistInBackground(contactUserId);
     }
 
     private bool CanSend()
@@ -223,6 +203,89 @@ public partial class ChatViewModel : ObservableObject
         Messages = GetConversation(value.UserId);
     }
 
+    private async Task LoadFriendsAsync(Session session)
+    {
+        FriendStatus = "正在加载好友列表…";
+        var result = await _api.GetFriendsAsync(session.BaseUrl, session.UserId, session.Token);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            FriendStatus = $"好友列表加载失败：{result.Error}";
+            return;
+        }
+
+        foreach (var profile in result.Value)
+        {
+            Contacts.Add(ContactItem.FromProfile(profile));
+        }
+
+        FriendStatus = result.Value.Count == 0
+            ? "还没有好友，用唯一 ID 添加一个吧。"
+            : $"已加载 {result.Value.Count} 个好友。";
+    }
+
+    private async Task LoadHistoryAsync(Session session)
+    {
+        if (!_history.IsUnlocked)
+        {
+            return;
+        }
+
+        var saved = await _history.LoadAsync();
+        foreach (var (contactUserId, items) in saved)
+        {
+            var conversation = GetConversation(contactUserId);
+            foreach (var item in items)
+            {
+                conversation.Add(item);
+            }
+        }
+
+        // 有历史但好友关系里没有的（比如对方把自己删了），补进联系人，别让记录读不出来。
+        foreach (var contactUserId in saved.Keys)
+        {
+            if (Contacts.Any(contact => contact.UserId == contactUserId))
+            {
+                continue;
+            }
+
+            var profile = await _api.GetProfileAsync(session.BaseUrl, contactUserId);
+            if (profile.IsSuccess && profile.Value is not null)
+            {
+                Contacts.Add(ContactItem.FromProfile(profile.Value));
+            }
+        }
+    }
+
+    /// <summary>确保拿到对方公钥：加好友时已经带回来，陌生人来消息的情况需要补查一次。</summary>
+    private async Task<bool> EnsureRecipientKeyAsync(ContactItem contact)
+    {
+        if (!string.IsNullOrWhiteSpace(contact.PublicKey))
+        {
+            return true;
+        }
+
+        if (_session is null)
+        {
+            return false;
+        }
+
+        var result = await _api.GetProfileAsync(_session.BaseUrl, contact.UserId);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            FriendStatus = $"拿不到对方公钥：{result.Error}";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(result.Value.PublicKey))
+        {
+            FriendStatus = "对方还没上传公钥，等他登录一次后你才能加密发送。";
+            return false;
+        }
+
+        contact.PublicKey = result.Value.PublicKey;
+        return true;
+    }
+
     private void OnConnectionStateChanged(string status)
     {
         ConnectionStatus = status;
@@ -247,6 +310,30 @@ public partial class ChatViewModel : ObservableObject
         }
 
         GetConversation(partnerId).Add(ChatMessageItem.Other(message.FromNickname, message.Content));
+        PersistInBackground(partnerId);
+    }
+
+    /// <summary>把某个会话的本地加密记录写盘。失败只影响“下次能不能恢复”，不该打扰用户。</summary>
+    private void PersistInBackground(string contactUserId)
+    {
+        if (!_history.IsUnlocked)
+        {
+            return;
+        }
+
+        _ = SaveAsync(contactUserId);
+
+        async Task SaveAsync(string userId)
+        {
+            try
+            {
+                await _history.SaveAsync(userId, GetConversation(userId));
+            }
+            catch (Exception ex) when (ex is IOException or CryptographicException or UnauthorizedAccessException)
+            {
+                // 磁盘/权限问题：静默降级，下次消息再试。
+            }
+        }
     }
 
     private ObservableCollection<ChatMessageItem> GetConversation(string contactUserId)

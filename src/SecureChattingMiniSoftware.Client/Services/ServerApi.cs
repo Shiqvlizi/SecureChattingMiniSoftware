@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using SecureChattingMiniSoftware.Models;
@@ -6,112 +7,147 @@ using SecureChattingMiniSoftware.Models;
 namespace SecureChattingMiniSoftware.Services;
 
 /// <summary>
-/// 服务端 HTTP 接口（注册 / 登录 / 查资料）。ViewModel 只跟它打交道，
-/// HttpClient 和 JSON 序列化细节都收在这里。
+/// 服务端 HTTP 接口。ViewModel 只跟它打交道，HttpClient、JSON、Bearer 头这些细节都收在这里。
+/// 服务端返回的错误文案（例如“账号被锁定”）会被解出来直接给界面用。
 /// </summary>
 public sealed class ServerApi(HttpClient http)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public Task<ApiResult<RegisterUserResponse>> RegisterAsync(
-        string host, int port, string nickname, string password, CancellationToken cancellationToken = default)
-        => PostAsync<RegisterUserResponse>(
-            Url(host, port, "/api/users/register"),
-            new RegisterUserRequest(nickname, password),
+        string baseUrl, string nickname, string password, CancellationToken cancellationToken = default)
+        => SendForResultAsync<RegisterUserResponse>(
+            Request(HttpMethod.Post, baseUrl, "/api/users/register", new RegisterUserRequest(nickname, password)),
             cancellationToken);
 
     public Task<ApiResult<LoginUserResponse>> LoginAsync(
-        string host, int port, string userId, string password, CancellationToken cancellationToken = default)
-        => PostAsync<LoginUserResponse>(
-            Url(host, port, "/api/users/login"),
-            new LoginUserRequest(userId, password),
+        string baseUrl, string userId, string password, CancellationToken cancellationToken = default)
+        => SendForResultAsync<LoginUserResponse>(
+            Request(HttpMethod.Post, baseUrl, "/api/users/login", new LoginUserRequest(userId, password)),
+            cancellationToken);
+
+    public Task<ApiResult<UserProfileResponse>> GetProfileAsync(
+        string baseUrl, string userId, CancellationToken cancellationToken = default)
+        => SendForResultAsync<UserProfileResponse>(
+            Request(HttpMethod.Get, baseUrl, $"/api/users/{Uri.EscapeDataString(userId)}"),
+            cancellationToken);
+
+    public async Task<ApiResult<List<UserProfileResponse>>> GetFriendsAsync(
+        string baseUrl, string userId, string token, CancellationToken cancellationToken = default)
+        => await SendForResultAsync<List<UserProfileResponse>>(
+            Request(HttpMethod.Get, baseUrl, $"/api/users/{Uri.EscapeDataString(userId)}/friends", token: token),
+            cancellationToken).ConfigureAwait(false);
+
+    public Task<ApiResult<UserProfileResponse>> AddFriendAsync(
+        string baseUrl, string userId, string token, string friendUserId, CancellationToken cancellationToken = default)
+        => SendForResultAsync<UserProfileResponse>(
+            Request(HttpMethod.Post, baseUrl, "/api/users/friends", new AddFriendRequest(userId, friendUserId), token),
             cancellationToken);
 
     /// <summary>登录后把自己的公钥交给服务端保存，别人才能给你加密。返回 null 表示成功。</summary>
-    public async Task<string?> PublishPublicKeyAsync(
-        string host, int port, string userId, string token, string publicKey, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            using var response = await http
-                .PostAsJsonAsync(
-                    Url(host, port, "/api/users/public-key"),
-                    new PublishPublicKeyRequest(userId, token, publicKey),
-                    JsonOptions,
-                    cancellationToken)
-                .ConfigureAwait(false);
+    public Task<string?> PublishPublicKeyAsync(
+        string baseUrl, string userId, string token, string publicKey, CancellationToken cancellationToken = default)
+        => SendNoContentAsync(
+            Request(HttpMethod.Post, baseUrl, "/api/users/public-key", new PublishPublicKeyRequest(userId, publicKey), token),
+            cancellationToken);
 
-            return response.IsSuccessStatusCode ? null : $"服务端返回 {response.StatusCode}";
-        }
-        catch (HttpRequestException ex)
+    private static HttpRequestMessage Request(HttpMethod method, string baseUrl, string path, object? body = null, string? token = null)
+    {
+        var request = new HttpRequestMessage(method, $"{baseUrl.TrimEnd('/')}{path}");
+
+        if (token is not null)
         {
-            return $"无法连接服务端：{ex.Message}";
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
-        catch (TaskCanceledException)
+
+        if (body is not null)
         {
-            return "请求超时。";
+            request.Content = JsonContent.Create(body, options: JsonOptions);
         }
+
+        return request;
     }
 
-    public async Task<ApiResult<UserProfileResponse>> GetProfileAsync(
-        string host, int port, string userId, CancellationToken cancellationToken = default)
+    private async Task<ApiResult<T>> SendForResultAsync<T>(HttpRequestMessage request, CancellationToken cancellationToken) where T : class
     {
-        try
+        var (value, error, statusCode) = await SendAsync<T>(request, cancellationToken).ConfigureAwait(false);
+        if (error is not null)
         {
-            var profile = await http
-                .GetFromJsonAsync<UserProfileResponse>(Url(host, port, $"/api/users/{Uri.EscapeDataString(userId)}"), JsonOptions, cancellationToken)
-                .ConfigureAwait(false);
+            return ApiResult<T>.Fail(error, statusCode);
+        }
 
-            return profile is null
-                ? ApiResult<UserProfileResponse>.Fail("服务端没有返回用户资料。")
-                : ApiResult<UserProfileResponse>.Ok(profile);
-        }
-        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        if (value is null)
         {
-            return ApiResult<UserProfileResponse>.Fail("未找到该用户，请确认唯一 ID 是否正确。", 404);
+            return ApiResult<T>.Fail("服务端没有返回数据。", statusCode);
         }
-        catch (HttpRequestException ex)
-        {
-            return ApiResult<UserProfileResponse>.Fail($"无法连接服务端：{ex.Message}", ToStatus(ex));
-        }
-        catch (TaskCanceledException)
-        {
-            return ApiResult<UserProfileResponse>.Fail("请求超时。");
-        }
-        catch (JsonException)
-        {
-            return ApiResult<UserProfileResponse>.Fail("服务端返回的数据格式不正确。");
-        }
+
+        return ApiResult<T>.Ok(value);
     }
 
-    private async Task<ApiResult<T>> PostAsync<T>(string url, object payload, CancellationToken cancellationToken) where T : class
+    /// <summary>发请求并解出 JSON；错误统一翻译成一句能直接展示给用户的话。</summary>
+    private async Task<(T? Value, string? Error, int? StatusCode)> SendAsync<T>(
+        HttpRequestMessage request, CancellationToken cancellationToken) where T : class
     {
         try
         {
-            using var response = await http.PostAsJsonAsync(url, payload, JsonOptions, cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
+            using (request)
+            using (var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false))
             {
-                return ApiResult<T>.Fail($"服务端返回 {response.StatusCode}", (int)response.StatusCode);
-            }
+                var statusCode = (int)response.StatusCode;
 
-            var value = await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken).ConfigureAwait(false);
-            return value is null ? ApiResult<T>.Fail("服务端没有返回数据。") : ApiResult<T>.Ok(value);
+                if (!response.IsSuccessStatusCode)
+                {
+                    return (null, await DescribeErrorAsync(response, cancellationToken).ConfigureAwait(false), statusCode);
+                }
+
+                if (response.StatusCode == HttpStatusCode.NoContent || response.Content.Headers.ContentLength == 0)
+                {
+                    return (null, null, statusCode);
+                }
+
+                var value = await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken).ConfigureAwait(false);
+                return (value, null, statusCode);
+            }
         }
         catch (HttpRequestException ex)
         {
-            return ApiResult<T>.Fail($"无法连接服务端：{ex.Message}", ToStatus(ex));
+            return (null, $"无法连接服务端：{ex.Message}", null);
         }
         catch (TaskCanceledException)
         {
-            return ApiResult<T>.Fail("请求超时。");
+            return (null, "请求超时。", null);
         }
         catch (JsonException)
         {
-            return ApiResult<T>.Fail("服务端返回的数据格式不正确。");
+            return (null, "服务端返回的数据格式不正确。", null);
         }
     }
 
-    private static int? ToStatus(HttpRequestException ex) => ex.StatusCode is { } status ? (int)status : null;
+    private async Task<string?> SendNoContentAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var (_, error, _) = await SendAsync<object>(request, cancellationToken).ConfigureAwait(false);
+        return error;
+    }
 
-    private static string Url(string host, int port, string path) => $"http://{host.Trim()}:{port}{path}";
+    private static async Task<string> DescribeErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var error = await response.Content.ReadFromJsonAsync<ApiError>(JsonOptions, cancellationToken).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(error?.Message))
+            {
+                return error.Message;
+            }
+        }
+        catch (JsonException)
+        {
+            // 服务端没按 ApiError 返回（例如 404 空响应），退回到状态码描述。
+        }
+        catch (NotSupportedException)
+        {
+            // 响应不是 JSON。
+        }
+
+        return $"服务端返回 {(int)response.StatusCode}（{response.StatusCode}）";
+    }
 }

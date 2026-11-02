@@ -12,7 +12,7 @@ public sealed class ChatHub(SessionStore sessions, UserStore users) : Hub
     {
         var httpContext = Context.GetHttpContext();
         var userId = httpContext?.Request.Query["userId"].ToString();
-        var token = httpContext?.Request.Query["token"].ToString();
+        var token = TokenAccess.ReadToken(httpContext);
 
         if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(token) || !sessions.IsValid(userId, token))
         {

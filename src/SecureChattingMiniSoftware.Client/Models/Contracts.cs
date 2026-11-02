@@ -1,6 +1,7 @@
 namespace SecureChattingMiniSoftware.Models;
 
-// 纯传输对象：和服务端 Program.cs 里的 record 一一对应，保持无行为，别硬塞逻辑。
+// 纯传输对象：和服务端 Contracts.cs 里的 record 一一对应，保持无行为，别硬塞逻辑。
+// 注意：会话 Token 走 Authorization 请求头，不放在 URL 或请求体里（避免进日志）。
 
 public sealed record RegisterUserRequest(string Nickname, string Password);
 
@@ -12,7 +13,11 @@ public sealed record LoginUserResponse(string UserId, string SessionToken, strin
 
 public sealed record UserProfileResponse(string UserId, string Nickname, string? PublicKey);
 
-public sealed record PublishPublicKeyRequest(string UserId, string SessionToken, string PublicKey);
+public sealed record PublishPublicKeyRequest(string UserId, string PublicKey);
+
+public sealed record AddFriendRequest(string OwnerUserId, string FriendUserId);
+
+public sealed record ApiError(string Message);
 
 /// <summary>
 /// 一条加密消息的信封（与服务端同名 record 对应）。
@@ -20,7 +25,7 @@ public sealed record PublishPublicKeyRequest(string UserId, string SessionToken,
 /// </summary>
 public sealed record EncryptedPayload(string CipherText, string EncryptedKey, string Nonce, string Tag);
 
-/// <summary>SignalR 上收到的原始密文消息；解密后由 <see cref="ChatConnection"/> 转成 IncomingChatMessage。</summary>
+/// <summary>SignalR 上收到的原始密文消息；解密后由 <see cref="Services.ChatConnection"/> 转成 IncomingChatMessage。</summary>
 public sealed record IncomingEncryptedMessage(
     string FromUserId,
     string FromNickname,

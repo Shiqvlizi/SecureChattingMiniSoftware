@@ -12,12 +12,18 @@ public enum AuthMode
 }
 
 /// <summary>
-/// 认证页 ViewModel：服务器地址、登录/注册切换、注册与登录两个命令。
-/// 登录成功后抛出 <see cref="Authenticated"/>，由 MainViewModel 接住并切到聊天页。
+/// 认证页 ViewModel：服务器地址/协议、登录注册切换、注册与登录两个命令。
+/// 登录成功后解锁本地加密记录，并把 <see cref="Session"/> 交给 MainViewModel 切页。
 /// </summary>
 public partial class AuthViewModel : ObservableObject
 {
+    private static readonly string[] SupportedSchemes = ["http", "https"];
+
     private readonly ServerApi _api;
+    private readonly ChatHistoryStore _history;
+
+    [ObservableProperty]
+    private string _serverScheme = "http";
 
     [ObservableProperty]
     private string _serverHost = "127.0.0.1";
@@ -40,13 +46,21 @@ public partial class AuthViewModel : ObservableObject
     [ObservableProperty]
     private AuthMode _mode = AuthMode.Login;
 
-    public AuthViewModel(ServerApi api) => _api = api;
+    public AuthViewModel(ServerApi api, ChatHistoryStore history)
+    {
+        _api = api;
+        _history = history;
+    }
 
     public event Action<Session>? Authenticated;
+
+    public IReadOnlyList<string> ServerSchemes => SupportedSchemes;
 
     public bool IsLoginMode => Mode == AuthMode.Login;
 
     public bool IsRegisterMode => Mode == AuthMode.Register;
+
+    private string BaseUrl => $"{NormalizeScheme(ServerScheme)}://{ServerHost.Trim()}:{ServerPort}";
 
     partial void OnModeChanged(AuthMode value)
     {
@@ -70,7 +84,7 @@ public partial class AuthViewModel : ObservableObject
         }
 
         Status = "正在注册…";
-        var result = await _api.RegisterAsync(ServerHost.Trim(), ServerPort, Nickname.Trim(), Password);
+        var result = await _api.RegisterAsync(BaseUrl, Nickname.Trim(), Password);
         if (!result.IsSuccess || result.Value is null)
         {
             Status = $"注册失败：{result.Error}";
@@ -91,7 +105,7 @@ public partial class AuthViewModel : ObservableObject
         }
 
         Status = "正在登录…";
-        var result = await _api.LoginAsync(ServerHost.Trim(), ServerPort, UserId.Trim(), Password);
+        var result = await _api.LoginAsync(BaseUrl, UserId.Trim(), Password);
         if (!result.IsSuccess || result.Value is null)
         {
             Status = result.StatusCode == 401
@@ -101,15 +115,27 @@ public partial class AuthViewModel : ObservableObject
         }
 
         var login = result.Value;
+
+        // 本地记录用登录密码派生的密钥加密，所以要赶在清空密码之前解锁。
+        var historyUnlocked = _history.TryUnlock(login.UserId, Password);
         Password = string.Empty;
-        Status = $"登录成功：{login.Nickname}";
+
+        var nickname = string.IsNullOrWhiteSpace(login.Nickname) ? login.UserId : login.Nickname;
+        Status = historyUnlocked
+            ? $"登录成功：{nickname}"
+            : $"登录成功：{nickname}（本地记录无法加密保存，本次不落盘）";
+
         Authenticated?.Invoke(new Session(
             UserId: login.UserId,
-            Nickname: string.IsNullOrWhiteSpace(login.Nickname) ? login.UserId : login.Nickname,
+            Nickname: nickname,
             Token: login.SessionToken,
+            ServerScheme: NormalizeScheme(ServerScheme),
             ServerHost: ServerHost.Trim(),
             ServerPort: ServerPort));
     }
+
+    private static string NormalizeScheme(string? scheme)
+        => scheme is not null && scheme.StartsWith("https", StringComparison.OrdinalIgnoreCase) ? "https" : "http";
 
     private bool Validate(bool requireUserId)
     {

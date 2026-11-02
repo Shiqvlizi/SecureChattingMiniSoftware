@@ -24,13 +24,17 @@
             <TextBlock Text="连接服务器后登录或注册" Foreground="{DynamicResource SubTextBrush}"
                        HorizontalAlignment="Center" Margin="0,6,0,24" />
 
-            <!-- 服务器地址与端口 -->
-            <Grid ColumnDefinitions="*,118" Margin="0,0,0,16">
-                <StackPanel Margin="0,0,10,0">
+            <!-- 协议 / 服务器地址 / 端口 -->
+            <Grid ColumnDefinitions="92,*,118" Margin="0,0,0,16">
+                <StackPanel Margin="0,0,8,0">
+                    <TextBlock Text="协议" Foreground="{DynamicResource SubTextBrush}" FontSize="12" />
+                    <ComboBox ItemsSource="{Binding ServerSchemes}" SelectedItem="{Binding ServerScheme}" Margin="0,5,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,10,0">
                     <TextBlock Text="服务器地址" Foreground="{DynamicResource SubTextBrush}" FontSize="12" />
                     <TextBox Text="{Binding ServerHost}" Margin="0,5,0,0" />
                 </StackPanel>
-                <StackPanel Grid.Column="1">
+                <StackPanel Grid.Column="2">
                     <TextBlock Text="端口" Foreground="{DynamicResource SubTextBrush}" FontSize="12" />
                     <TextBox Text="{Binding ServerPort}" Margin="0,5,0,0" />
                 </StackPanel>

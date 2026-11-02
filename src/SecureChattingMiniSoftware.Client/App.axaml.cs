@@ -33,6 +33,7 @@ public partial class App : Application
 
         services.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(15) });
         services.AddSingleton<CryptoService>();
+        services.AddSingleton<ChatHistoryStore>();
         services.AddSingleton<ServerApi>();
         services.AddSingleton<ChatConnection>();
 

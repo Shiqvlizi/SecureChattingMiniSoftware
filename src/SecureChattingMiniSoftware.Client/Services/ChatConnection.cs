@@ -29,7 +29,9 @@ public sealed class ChatConnection : IAsyncDisposable
         await DisposeHubAsync().ConfigureAwait(false);
 
         var hub = new HubConnectionBuilder()
-            .WithUrl($"{session.BaseUrl}/chatHub?userId={Uri.EscapeDataString(session.UserId)}&token={Uri.EscapeDataString(session.Token)}")
+            .WithUrl(
+                $"{session.BaseUrl}/chatHub?userId={Uri.EscapeDataString(session.UserId)}",
+                options => options.AccessTokenProvider = () => Task.FromResult<string?>(session.Token))
             .WithAutomaticReconnect()
             .Build();
 
