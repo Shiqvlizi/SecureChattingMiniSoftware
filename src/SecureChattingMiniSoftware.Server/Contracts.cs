@@ -16,9 +16,18 @@ public sealed record ChangeNicknameRequest(string UserId, string NewNickname);
 
 public sealed record PublishPublicKeyRequest(string UserId, string PublicKey);
 
-public sealed record AddFriendRequest(string OwnerUserId, string FriendUserId);
-
 public sealed record ApiError(string Message);
+
+/// <summary>发送好友申请。Status 为 pending（等对方同意）或 accepted（对方申请过你，直接成为好友）。</summary>
+public sealed record SendFriendRequestRequest(string RequesterUserId, string TargetUserId);
+
+public sealed record FriendRequestResult(string Status, UserProfileResponse? Friend);
+
+public sealed record IncomingFriendRequest(
+    string RequesterUserId,
+    string Nickname,
+    string? PublicKey,
+    DateTimeOffset CreatedAt);
 
 /// <summary>
 /// 一条加密消息的信封，服务端只负责转发这四个 Base64 字段：

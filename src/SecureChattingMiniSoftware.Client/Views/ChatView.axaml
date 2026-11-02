@@ -38,7 +38,7 @@
         <!-- ================= 侧栏 ================= -->
         <Border x:Name="Sidebar" Background="{DynamicResource SurfaceSoftBrush}"
                 BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,0,1,0">
-            <Grid Margin="20,24" RowDefinitions="Auto,Auto,*">
+            <Grid Margin="20,24" RowDefinitions="Auto,Auto,Auto,*">
 
                 <!-- 自己 -->
                 <Grid ColumnDefinitions="36,*">
@@ -69,8 +69,44 @@
                                TextWrapping="Wrap" Margin="0,6,0,0" />
                 </StackPanel>
 
+                <!-- 好友申请 -->
+                <StackPanel Grid.Row="2" Margin="0,22,0,0" IsVisible="{Binding HasFriendRequests}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="label" Text="好友申请" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="ghost" Content="刷新"
+                                Command="{Binding RefreshRequestsCommand}" />
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding FriendRequests}" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:FriendRequestItem">
+                                <Border Background="{DynamicResource SurfaceCardBrush}" CornerRadius="8"
+                                        Padding="10,8" Margin="0,0,0,6">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontSize="13"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="caption-soft" Text="{Binding UserId}"
+                                                       TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
+                                            <Button Classes="ghost" Content="拒绝"
+                                                    Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).RejectRequestCommand}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Content="同意" Height="28" MinHeight="28" Padding="10,0"
+                                                    FontSize="12"
+                                                    Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).AcceptRequestCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
                 <!-- 联系人列表 -->
-                <ListBox Grid.Row="2" Margin="0,20,0,0"
+                <ListBox Grid.Row="3" Margin="0,20,0,0"
                          ItemsSource="{Binding Contacts}" SelectedItem="{Binding SelectedContact}">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="models:ContactItem">

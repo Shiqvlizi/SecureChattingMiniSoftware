@@ -6,6 +6,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton<UserStore>();
 builder.Services.AddSingleton<FriendStore>();
+builder.Services.AddSingleton<FriendRequestStore>();
 builder.Services.AddSingleton<SessionStore>();
 builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddSignalR();

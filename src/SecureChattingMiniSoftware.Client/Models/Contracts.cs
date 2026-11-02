@@ -15,9 +15,18 @@ public sealed record UserProfileResponse(string UserId, string Nickname, string?
 
 public sealed record PublishPublicKeyRequest(string UserId, string PublicKey);
 
-public sealed record AddFriendRequest(string OwnerUserId, string FriendUserId);
-
 public sealed record ApiError(string Message);
+
+/// <summary>发送好友申请。Status：pending = 等对方同意，accepted = 对方申请过你，直接成为好友。</summary>
+public sealed record SendFriendRequestRequest(string RequesterUserId, string TargetUserId);
+
+public sealed record FriendRequestResult(string Status, UserProfileResponse? Friend);
+
+public sealed record IncomingFriendRequest(
+    string RequesterUserId,
+    string Nickname,
+    string? PublicKey,
+    DateTimeOffset CreatedAt);
 
 /// <summary>
 /// 一条加密消息的信封（与服务端同名 record 对应）。

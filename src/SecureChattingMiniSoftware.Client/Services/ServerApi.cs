@@ -38,10 +38,37 @@ public sealed class ServerApi(HttpClient http)
             Request(HttpMethod.Get, baseUrl, $"/api/users/{Uri.EscapeDataString(userId)}/friends", token: token),
             cancellationToken).ConfigureAwait(false);
 
-    public Task<ApiResult<UserProfileResponse>> AddFriendAsync(
-        string baseUrl, string userId, string token, string friendUserId, CancellationToken cancellationToken = default)
+    /// <summary>发送好友申请。返回的 Status 为 pending（等对方同意）或 accepted（对方也申请过你，直接成为好友）。</summary>
+    public Task<ApiResult<FriendRequestResult>> SendFriendRequestAsync(
+        string baseUrl, string requesterUserId, string token, string targetUserId, CancellationToken cancellationToken = default)
+        => SendForResultAsync<FriendRequestResult>(
+            Request(HttpMethod.Post, baseUrl, "/api/users/friend-requests", new SendFriendRequestRequest(requesterUserId, targetUserId), token),
+            cancellationToken);
+
+    public Task<ApiResult<List<IncomingFriendRequest>>> GetFriendRequestsAsync(
+        string baseUrl, string userId, string token, CancellationToken cancellationToken = default)
+        => SendForResultAsync<List<IncomingFriendRequest>>(
+            Request(HttpMethod.Get, baseUrl, $"/api/users/{Uri.EscapeDataString(userId)}/friend-requests", token: token),
+            cancellationToken);
+
+    public Task<ApiResult<UserProfileResponse>> AcceptFriendRequestAsync(
+        string baseUrl, string userId, string token, string requesterUserId, CancellationToken cancellationToken = default)
         => SendForResultAsync<UserProfileResponse>(
-            Request(HttpMethod.Post, baseUrl, "/api/users/friends", new AddFriendRequest(userId, friendUserId), token),
+            Request(
+                HttpMethod.Post,
+                baseUrl,
+                $"/api/users/{Uri.EscapeDataString(userId)}/friend-requests/{Uri.EscapeDataString(requesterUserId)}/accept",
+                token: token),
+            cancellationToken);
+
+    public Task<string?> RejectFriendRequestAsync(
+        string baseUrl, string userId, string token, string requesterUserId, CancellationToken cancellationToken = default)
+        => SendNoContentAsync(
+            Request(
+                HttpMethod.Post,
+                baseUrl,
+                $"/api/users/{Uri.EscapeDataString(userId)}/friend-requests/{Uri.EscapeDataString(requesterUserId)}/reject",
+                token: token),
             cancellationToken);
 
     /// <summary>删除好友（幂等）。返回 null 表示成功。</summary>

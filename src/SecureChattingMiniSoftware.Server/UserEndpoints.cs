@@ -105,29 +105,100 @@ public static class UserEndpoints
             return Results.Ok(profiles);
         });
 
-        app.MapPost("/api/users/friends", async (AddFriendRequest request, HttpContext http, UserStore users, FriendStore friends, SessionStore sessions) =>
+        // 发送好友申请。对方此前也申请过你 → 直接互相成为好友（避免两边都挂着待处理）。
+        app.MapPost("/api/users/friend-requests", async (SendFriendRequestRequest request, HttpContext http, UserStore users, FriendStore friends, FriendRequestStore requests, SessionStore sessions) =>
         {
-            var ownerUserId = UserIds.Normalize(request.OwnerUserId);
-            var friendUserId = UserIds.Normalize(request.FriendUserId);
+            var requesterUserId = UserIds.Normalize(request.RequesterUserId);
+            var targetUserId = UserIds.Normalize(request.TargetUserId);
+
+            if (!sessions.IsValid(requesterUserId, TokenAccess.ReadToken(http) ?? string.Empty))
+            {
+                return Results.Unauthorized();
+            }
+
+            if (requesterUserId == targetUserId)
+            {
+                return Results.BadRequest(new ApiError("不能添加自己。"));
+            }
+
+            var targetProfile = users.GetProfile(targetUserId);
+            if (targetProfile is null)
+            {
+                return Results.NotFound();
+            }
+
+            if (friends.GetFriendIds(requesterUserId).Contains(targetUserId))
+            {
+                return Results.BadRequest(new ApiError("你们已经是好友了。"));
+            }
+
+            if (requests.Exists(targetUserId, requesterUserId))
+            {
+                await requests.RemoveAsync(targetUserId, requesterUserId);
+                await friends.AddAsync(requesterUserId, targetUserId);
+                await friends.AddAsync(targetUserId, requesterUserId);
+                return Results.Ok(new FriendRequestResult("accepted", targetProfile));
+            }
+
+            await requests.AddAsync(requesterUserId, targetUserId);
+            return Results.Ok(new FriendRequestResult("pending", targetProfile));
+        });
+
+        // 我收到的待处理好友申请
+        app.MapGet("/api/users/{userId}/friend-requests", (string userId, HttpContext http, UserStore users, FriendRequestStore requests, SessionStore sessions) =>
+        {
+            var ownerUserId = UserIds.Normalize(userId);
+            if (!sessions.IsValid(ownerUserId, TokenAccess.ReadToken(http) ?? string.Empty))
+            {
+                return Results.Unauthorized();
+            }
+
+            var incoming = requests.GetIncoming(ownerUserId)
+                .Select(request => users.GetProfile(request.RequesterUserId) is { } profile
+                    ? new IncomingFriendRequest(profile.UserId, profile.Nickname, profile.PublicKey, request.CreatedAt)
+                    : null)
+                .Where(request => request is not null)
+                .ToArray();
+
+            return Results.Ok(incoming);
+        });
+
+        // 同意：双向建立好友关系，并清掉这条申请
+        app.MapPost("/api/users/{userId}/friend-requests/{requesterUserId}/accept", async (string userId, string requesterUserId, HttpContext http, UserStore users, FriendStore friends, FriendRequestStore requests, SessionStore sessions) =>
+        {
+            var ownerUserId = UserIds.Normalize(userId);
+            var requester = UserIds.Normalize(requesterUserId);
 
             if (!sessions.IsValid(ownerUserId, TokenAccess.ReadToken(http) ?? string.Empty))
             {
                 return Results.Unauthorized();
             }
 
-            if (ownerUserId == friendUserId)
+            if (!requests.Exists(requester, ownerUserId))
             {
-                return Results.BadRequest(new ApiError("不能添加自己。"));
+                return Results.NotFound(new ApiError("这条好友申请不存在或已被处理。"));
             }
 
-            var profile = users.GetProfile(friendUserId);
-            if (profile is null)
+            await friends.AddAsync(ownerUserId, requester);
+            await friends.AddAsync(requester, ownerUserId);
+            await requests.RemoveAsync(requester, ownerUserId);
+
+            return Results.Ok(users.GetProfile(requester));
+        });
+
+        // 拒绝：只清掉申请，不建立任何关系
+        app.MapPost("/api/users/{userId}/friend-requests/{requesterUserId}/reject", async (string userId, string requesterUserId, HttpContext http, FriendRequestStore requests, SessionStore sessions) =>
+        {
+            var ownerUserId = UserIds.Normalize(userId);
+            var requester = UserIds.Normalize(requesterUserId);
+
+            if (!sessions.IsValid(ownerUserId, TokenAccess.ReadToken(http) ?? string.Empty))
             {
-                return Results.NotFound();
+                return Results.Unauthorized();
             }
 
-            await friends.AddAsync(ownerUserId, friendUserId);
-            return Results.Ok(profile);
+            await requests.RemoveAsync(requester, ownerUserId);
+            return Results.Ok();
         });
 
         // 删除好友：幂等，删了不存在的也返回 200。
