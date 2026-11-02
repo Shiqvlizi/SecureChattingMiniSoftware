@@ -11,7 +11,7 @@ public sealed class ChatHub(SessionStore sessions, UserStore users) : Hub
     public override async Task OnConnectedAsync()
     {
         var httpContext = Context.GetHttpContext();
-        var userId = httpContext?.Request.Query["userId"].ToString();
+        var userId = UserIds.Normalize(httpContext?.Request.Query["userId"].ToString());
         var token = TokenAccess.ReadToken(httpContext);
 
         if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(token) || !sessions.IsValid(userId, token))
@@ -27,7 +27,8 @@ public sealed class ChatHub(SessionStore sessions, UserStore users) : Hub
     /// <summary>转发一条已加密的私聊消息。服务端看不懂 payload，也不该尝试去懂。</summary>
     public async Task SendPrivateMessage(string userId, string token, string toUserId, EncryptedPayload payload)
     {
-        if (!sessions.IsValid(userId, token))
+        var senderUserId = UserIds.Normalize(userId);
+        if (!sessions.IsValid(senderUserId, token))
         {
             return;
         }
@@ -37,14 +38,14 @@ public sealed class ChatHub(SessionStore sessions, UserStore users) : Hub
             throw new HubException("消息格式或长度不符合协议。");
         }
 
-        var targetUserId = toUserId?.Trim();
+        var targetUserId = UserIds.Normalize(toUserId);
         if (string.IsNullOrEmpty(targetUserId) || !users.Exists(targetUserId))
         {
             return;
         }
 
-        var nickname = users.GetNickname(userId) ?? userId;
-        var message = new ChatDeliveryMessage(userId, nickname, targetUserId, payload!, DateTimeOffset.UtcNow);
+        var nickname = users.GetNickname(senderUserId) ?? senderUserId;
+        var message = new ChatDeliveryMessage(senderUserId, nickname, targetUserId, payload!, DateTimeOffset.UtcNow);
         await Clients.Group(UserGroup(targetUserId)).SendAsync("ReceiveMessage", message);
     }
 

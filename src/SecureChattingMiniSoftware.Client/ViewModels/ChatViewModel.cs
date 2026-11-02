@@ -117,7 +117,8 @@ public partial class ChatViewModel : ObservableObject
             return;
         }
 
-        var friendId = FriendLookupId.Trim();
+        // 和旧十六进制 ID 保持同样的容错：去空格、转小写
+        var friendId = FriendLookupId.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(friendId))
         {
             FriendStatus = "请输入好友唯一 ID。";

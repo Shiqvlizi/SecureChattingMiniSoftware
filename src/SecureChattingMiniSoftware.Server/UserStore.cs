@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace SecureChattingMiniSoftware.Server;
@@ -24,7 +23,8 @@ public sealed class UserStore
 
     public async Task<StoredUser> RegisterAsync(string nickname, string password)
     {
-        var user = new StoredUser(GenerateUserId(), nickname, PasswordHasher.Hash(password), DateTimeOffset.UtcNow);
+        var userId = UserIds.Create(Exists);
+        var user = new StoredUser(userId, nickname, PasswordHasher.Hash(password), DateTimeOffset.UtcNow);
         _users[user.UserId] = user;
         await SaveAsync();
         return user;
@@ -107,13 +107,6 @@ public sealed class UserStore
         {
             _writeGate.Release();
         }
-    }
-
-    private static string GenerateUserId()
-    {
-        Span<byte> bytes = stackalloc byte[8];
-        RandomNumberGenerator.Fill(bytes);
-        return Convert.ToHexString(bytes).ToLowerInvariant();
     }
 }
 

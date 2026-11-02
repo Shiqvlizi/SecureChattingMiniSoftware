@@ -33,7 +33,7 @@ public static class UserEndpoints
 
         app.MapPost("/api/users/login", (LoginUserRequest request, UserStore users, SessionStore sessions, LoginThrottle throttle) =>
         {
-            var userId = request.UserId?.Trim() ?? string.Empty;
+            var userId = UserIds.Normalize(request.UserId);
 
             if (throttle.IsLocked(userId, out var remaining))
             {
@@ -55,13 +55,13 @@ public static class UserEndpoints
 
         app.MapGet("/api/users/{userId}", (string userId, UserStore users) =>
         {
-            var profile = users.GetProfile(userId.Trim());
+            var profile = users.GetProfile(UserIds.Normalize(userId));
             return profile is null ? Results.NotFound() : Results.Ok(profile);
         });
 
         app.MapPost("/api/users/nickname", async (ChangeNicknameRequest request, HttpContext http, UserStore users, SessionStore sessions) =>
         {
-            var userId = request.UserId?.Trim() ?? string.Empty;
+            var userId = UserIds.Normalize(request.UserId);
             var newNickname = request.NewNickname?.Trim() ?? string.Empty;
 
             if (string.IsNullOrWhiteSpace(newNickname) || !sessions.IsValid(userId, TokenAccess.ReadToken(http) ?? string.Empty))
@@ -76,7 +76,7 @@ public static class UserEndpoints
         // 客户端登录后上传自己的 RSA 公钥（私钥永远不出客户端）。
         app.MapPost("/api/users/public-key", async (PublishPublicKeyRequest request, HttpContext http, UserStore users, SessionStore sessions) =>
         {
-            var userId = request.UserId?.Trim() ?? string.Empty;
+            var userId = UserIds.Normalize(request.UserId);
             var publicKey = request.PublicKey ?? string.Empty;
 
             if (string.IsNullOrWhiteSpace(publicKey) || !sessions.IsValid(userId, TokenAccess.ReadToken(http) ?? string.Empty))
@@ -91,7 +91,7 @@ public static class UserEndpoints
         // 好友列表：带昵称和公钥，客户端登录后直接用它填联系人列表。
         app.MapGet("/api/users/{userId}/friends", (string userId, HttpContext http, UserStore users, FriendStore friends, SessionStore sessions) =>
         {
-            var ownerUserId = userId.Trim();
+            var ownerUserId = UserIds.Normalize(userId);
             if (!sessions.IsValid(ownerUserId, TokenAccess.ReadToken(http) ?? string.Empty))
             {
                 return Results.Unauthorized();
@@ -107,8 +107,8 @@ public static class UserEndpoints
 
         app.MapPost("/api/users/friends", async (AddFriendRequest request, HttpContext http, UserStore users, FriendStore friends, SessionStore sessions) =>
         {
-            var ownerUserId = request.OwnerUserId?.Trim() ?? string.Empty;
-            var friendUserId = request.FriendUserId?.Trim() ?? string.Empty;
+            var ownerUserId = UserIds.Normalize(request.OwnerUserId);
+            var friendUserId = UserIds.Normalize(request.FriendUserId);
 
             if (!sessions.IsValid(ownerUserId, TokenAccess.ReadToken(http) ?? string.Empty))
             {
@@ -133,13 +133,13 @@ public static class UserEndpoints
         // 删除好友：幂等，删了不存在的也返回 200。
         app.MapDelete("/api/users/{userId}/friends/{friendUserId}", async (string userId, string friendUserId, HttpContext http, FriendStore friends, SessionStore sessions) =>
         {
-            var ownerUserId = userId.Trim();
+            var ownerUserId = UserIds.Normalize(userId);
             if (!sessions.IsValid(ownerUserId, TokenAccess.ReadToken(http) ?? string.Empty))
             {
                 return Results.Unauthorized();
             }
 
-            await friends.RemoveAsync(ownerUserId, friendUserId.Trim());
+            await friends.RemoveAsync(ownerUserId, UserIds.Normalize(friendUserId));
             return Results.Ok();
         });
     }

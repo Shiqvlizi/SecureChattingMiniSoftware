@@ -112,7 +112,7 @@
             </Border>
 
             <!-- 消息 -->
-            <ScrollViewer Grid.Row="1" Padding="28,26" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer x:Name="MessagesScroll" Grid.Row="1" Padding="28,26" HorizontalScrollBarVisibility="Disabled">
                 <ItemsControl ItemsSource="{Binding Messages}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:ChatMessageItem">
