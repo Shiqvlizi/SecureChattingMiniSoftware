@@ -1,6 +1,6 @@
 # SecureChattingMiniSoftware
 
-一个基于 WPF / .NET 的聊天小软件。仓库采用客户端 + 服务端的单仓库结构，当前客户端仍保留本机 TCP 回环测试，同时已经加入服务端注册/登录接口骨架。
+一个基于 Avalonia / .NET 的聊天小软件（客户端正在从 WPF 迁移到 Avalonia 12，目标跨平台）。仓库采用客户端 + 服务端的单仓库结构，当前服务端已完成注册/登录/查资料接口与 SignalR 私聊转发。
 
 如果你是第一次接手本项目，建议先阅读：[`docs/project-reading-guide.md`](docs/project-reading-guide.md)。该文档按阅读顺序讲解了项目结构、MVVM 依赖关系、客户端/服务端职责、注册登录流程、好友添加流程和 SignalR 私聊完整数据流。
 
@@ -10,9 +10,11 @@
 
 ```text
 src/
-	SecureChattingMiniSoftware.Client/   # WPF 客户端
+	SecureChattingMiniSoftware.Client/   # Avalonia 桌面客户端（跨平台）
 	SecureChattingMiniSoftware.Server/   # ASP.NET Core 服务端
 ```
+
+> 客户端正在重写为 Avalonia。原来的 WPF 实现完整保留在 `legacy-wpf` 分支，需要对照旧代码或临时回退时切过去看。
 
 这是推荐做法：**一个 Git 仓库存放两个项目**。客户端和服务端强相关、需要一起演进时，用一个仓库更方便。后续如果服务端变成独立产品、需要单独部署权限或单独团队维护，再拆成两个仓库。
 
@@ -107,6 +109,7 @@ flowchart LR
 
 ## 下一步建议
 
-- WPF 客户端改为连接 SignalR Hub，而不是自己启动本地 `TcpListener`。
-- 添加联系人列表和服务端消息转发。
-- 正式服务器配置用环境变量，仓库只提交示例配置。
+- 客户端：在 Avalonia 上重写认证页 + 联系人/聊天页，按 `View → ViewModel → Service/Context/Manager → Model` 的约定逐步抽 Service。
+- 安全：完成 RSA + AES 混合加密（结题要求：抓包看不到明文），并切到 HTTPS / WSS。
+- 数据：好友关系与聊天记录落库，支持离线消息；本地聊天记录加密保存。
+- 服务端：把 `Program.cs` 拆成 `ChatHub` / `UserStore` / `PasswordHasher` / `Contracts`；正式配置用环境变量，仓库只提交示例配置。
