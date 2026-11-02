@@ -12,6 +12,9 @@ namespace SecureChattingMiniSoftware.ViewModels;
 /// </summary>
 public partial class ChatViewModel : ObservableObject
 {
+    /// <summary>单条消息明文上限，和服务端 ChatLimits 的密文上限对应（4000 字 → Base64 密文约 5.4K）。</summary>
+    private const int MaxMessageLength = 4000;
+
     private readonly ServerApi _api;
     private readonly ChatConnection _connection;
     private readonly CryptoService _crypto;
@@ -141,6 +144,12 @@ public partial class ChatViewModel : ObservableObject
         var text = OutgoingMessage.Trim();
         if (_session is null || SelectedContact is null || text.Length == 0)
         {
+            return;
+        }
+
+        if (text.Length > MaxMessageLength)
+        {
+            Messages.Add(ChatMessageItem.System($"单条消息最多 {MaxMessageLength} 字，这条有 {text.Length} 字。"));
             return;
         }
 
