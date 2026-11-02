@@ -1,0 +1,31 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace SecureChattingMiniSoftware.Models;
+
+/// <summary>
+/// 联系人。微充血：首字母、显示名这类纯推导逻辑放在自己身上，
+/// 但颜色/画刷属于 View，这里不出现任何 UI 类型。
+/// </summary>
+public sealed partial class ContactItem : ObservableObject
+{
+    [ObservableProperty]
+    private string _status = string.Empty;
+
+    public ContactItem(string userId, string name)
+    {
+        UserId = userId;
+        Name = string.IsNullOrWhiteSpace(name) ? userId : name.Trim();
+        Initial = Name.Length > 0 ? Name[..1].ToUpperInvariant() : "?";
+        Status = "点击开始聊天";
+    }
+
+    public string UserId { get; }
+
+    public string Name { get; }
+
+    /// <summary>头像上显示的首字（中文取第一个字，英文取首字母）。</summary>
+    public string Initial { get; }
+
+    public static ContactItem FromProfile(UserProfileResponse profile)
+        => new(profile.UserId, profile.Nickname);
+}

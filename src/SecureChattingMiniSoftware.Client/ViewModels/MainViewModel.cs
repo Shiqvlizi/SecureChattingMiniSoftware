@@ -1,22 +1,38 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+using SecureChattingMiniSoftware.Models;
 
 namespace SecureChattingMiniSoftware.ViewModels;
 
 /// <summary>
-/// 应用级 ViewModel。骨架阶段只验证 DI + 绑定链路，认证、联系人、聊天等功能后续在这里长出来。
+/// 应用级壳：持有认证页与聊天页两个子 VM，只负责“登录成功后切页 + 把会话交给聊天页”。
+/// 业务逻辑分别住在 <see cref="AuthViewModel"/> 和 <see cref="ChatViewModel"/> 里。
 /// </summary>
 public partial class MainViewModel : ObservableObject
 {
     [ObservableProperty]
-    private string _statusText = "Avalonia 骨架已启动：依赖注入 + CommunityToolkit.Mvvm 就绪";
+    private bool _isAuthenticated;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ButtonText))]
-    private int _clickCount;
+    public MainViewModel(AuthViewModel auth, ChatViewModel chat)
+    {
+        Auth = auth;
+        Chat = chat;
+        Auth.Authenticated += OnAuthenticated;
+    }
 
-    public string ButtonText => ClickCount == 0 ? "点我验证绑定" : $"绑定正常（第 {ClickCount} 次）";
+    public AuthViewModel Auth { get; }
 
-    [RelayCommand]
-    private void Ping() => ClickCount++;
+    public ChatViewModel Chat { get; }
+
+    private async void OnAuthenticated(Session session)
+    {
+        try
+        {
+            await Chat.EnterAsync(session);
+            IsAuthenticated = true;
+        }
+        catch (Exception ex)
+        {
+            Auth.Status = $"进入聊天页面失败：{ex.Message}";
+        }
+    }
 }

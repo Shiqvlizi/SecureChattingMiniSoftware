@@ -2,7 +2,77 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="SecureChattingMiniSoftware.App"
              RequestedThemeVariant="Dark">
+
+    <!-- 深浅两套调色板。切主题只需要改 RequestedThemeVariant，界面靠 DynamicResource 自动跟着变，
+         不再需要 code-behind 里逐个 SetBrush。 -->
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#0B1220" />
+                    <SolidColorBrush x:Key="SurfaceBrush" Color="#111827" />
+                    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#172033" />
+                    <SolidColorBrush x:Key="SidebarBrush" Color="#0F172A" />
+                    <SolidColorBrush x:Key="ChatBackgroundBrush" Color="#0B1220" />
+                    <SolidColorBrush x:Key="BorderLineBrush" Color="#263244" />
+                    <SolidColorBrush x:Key="TextBrush" Color="#E5E7EB" />
+                    <SolidColorBrush x:Key="SubTextBrush" Color="#94A3B8" />
+                    <SolidColorBrush x:Key="PrimaryBrush" Color="#12B7F5" />
+                    <SolidColorBrush x:Key="InputBrush" Color="#0B1220" />
+                    <SolidColorBrush x:Key="InputBorderBrush" Color="#334155" />
+                    <SolidColorBrush x:Key="AuthStatusBrush" Color="#5EEAD4" />
+                    <SolidColorBrush x:Key="BubbleBrush" Color="#172033" />
+                    <SolidColorBrush x:Key="MyBubbleBrush" Color="#14532D" />
+                    <SolidColorBrush x:Key="SystemBubbleBrush" Color="#1E293B" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#EAF0F8" />
+                    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#F6FAFF" />
+                    <SolidColorBrush x:Key="SidebarBrush" Color="#F4F8FF" />
+                    <SolidColorBrush x:Key="ChatBackgroundBrush" Color="#EEF4FC" />
+                    <SolidColorBrush x:Key="BorderLineBrush" Color="#E4ECF6" />
+                    <SolidColorBrush x:Key="TextBrush" Color="#111827" />
+                    <SolidColorBrush x:Key="SubTextBrush" Color="#6B7280" />
+                    <SolidColorBrush x:Key="PrimaryBrush" Color="#0EA5E9" />
+                    <SolidColorBrush x:Key="InputBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="InputBorderBrush" Color="#D6DFEA" />
+                    <SolidColorBrush x:Key="AuthStatusBrush" Color="#0F766E" />
+                    <SolidColorBrush x:Key="BubbleBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="MyBubbleBrush" Color="#DDF7C8" />
+                    <SolidColorBrush x:Key="SystemBubbleBrush" Color="#E6EDF7" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
     <Application.Styles>
         <FluentTheme />
+
+        <Style Selector="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        </Style>
+
+        <Style Selector="TextBox">
+            <Setter Property="Background" Value="{DynamicResource InputBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource PrimaryBrush}" />
+        </Style>
+
+        <Style Selector="Button">
+            <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
     </Application.Styles>
 </Application>

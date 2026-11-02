@@ -3,6 +3,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:SecureChattingMiniSoftware.ViewModels"
+        xmlns:views="clr-namespace:SecureChattingMiniSoftware.Views"
         mc:Ignorable="d"
         d:DesignWidth="1120" d:DesignHeight="720"
         x:Class="SecureChattingMiniSoftware.Views.MainWindow"
@@ -10,24 +11,25 @@
         Title="Secure Chat"
         Width="1120" Height="720" MinWidth="980" MinHeight="620"
         WindowStartupLocation="CenterScreen"
-        Background="#0B1220">
+        Background="{DynamicResource WindowBackgroundBrush}">
 
-    <Grid RowDefinitions="Auto,*">
-        <StackPanel Grid.Row="0" Margin="28,22,28,0" Spacing="6">
-            <TextBlock Text="Secure Chat" FontSize="26" FontWeight="Bold" Foreground="#E5E7EB" />
-            <TextBlock Text="Avalonia 骨架 · 第 1 步：工程 + 依赖注入 + MVVM Toolkit"
-                       FontSize="13" Foreground="#94A3B8" />
-        </StackPanel>
+    <Grid>
+        <!-- 悬浮在内容之上，所以必须给 ZIndex：两个页面的根面板会盖住它 -->
+        <Button x:Name="ThemeToggleButton"
+                Content="浅色"
+                Click="OnThemeToggleClick"
+                Width="64" Height="34" Padding="0"
+                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,18,18,0"
+                ZIndex="10"
+                ToolTip.Tip="切换白天/黑暗模式" />
 
-        <Border Grid.Row="1" Margin="28,20,28,28" Padding="28" CornerRadius="16"
-                Background="#111827" BorderBrush="#263244" BorderThickness="1">
-            <StackPanel Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <TextBlock Text="{Binding StatusText}" Foreground="#5EEAD4"
-                           TextWrapping="Wrap" TextAlignment="Center" />
-                <Button Content="{Binding ButtonText}"
-                        Command="{Binding PingCommand}"
-                        HorizontalAlignment="Center" Padding="20,9" />
-            </StackPanel>
-        </Border>
+        <!-- 未登录 -> 认证页；已登录 -> 聊天页。用 IsVisible 代替 WPF 的 DataTrigger。 -->
+        <Grid IsVisible="{Binding !IsAuthenticated}">
+            <views:AuthView DataContext="{Binding Auth}" />
+        </Grid>
+
+        <Grid IsVisible="{Binding IsAuthenticated}">
+            <views:ChatView DataContext="{Binding Chat}" />
+        </Grid>
     </Grid>
 </Window>
