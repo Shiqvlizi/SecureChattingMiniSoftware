@@ -108,7 +108,7 @@
                          ItemsSource="{Binding Contacts}" SelectedItem="{Binding SelectedContact}">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="models:ContactItem">
-                            <Grid ColumnDefinitions="32,*">
+                            <Grid ColumnDefinitions="32,*,Auto">
                                 <Border Width="32" Height="32" CornerRadius="16"
                                         Background="{DynamicResource SurfaceStrongBrush}">
                                     <TextBlock Text="{Binding Initial}" FontSize="12" FontWeight="Medium"
@@ -120,6 +120,16 @@
                                     <TextBlock Text="{Binding Status}" Classes="caption-soft"
                                                TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
                                 </StackPanel>
+
+                                <!-- 未读数：选中会话即清零 -->
+                                <Border Grid.Column="2" IsVisible="{Binding HasUnread}"
+                                        Background="{DynamicResource PrimaryBrush}" CornerRadius="9"
+                                        MinWidth="18" Height="18" Padding="5,0" VerticalAlignment="Center"
+                                        Margin="6,0,0,0">
+                                    <TextBlock Text="{Binding UnreadText}" FontSize="10" FontWeight="Medium"
+                                               Foreground="{DynamicResource OnPrimaryBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>

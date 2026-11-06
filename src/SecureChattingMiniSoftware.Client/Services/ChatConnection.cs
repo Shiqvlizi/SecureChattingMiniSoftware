@@ -22,6 +22,9 @@ public sealed class ChatConnection : IAsyncDisposable
     /// <summary>连接状态文案（已在 UI 线程上触发）。</summary>
     public event Action<string>? StateChanged;
 
+    /// <summary>好友 / 好友申请有变化（服务端只发信号，具体内容由调用方自己刷新）。</summary>
+    public event Action? SocialChanged;
+
     public bool IsConnected => _hub?.State == HubConnectionState.Connected;
 
     public async Task ConnectAsync(Session session)
@@ -36,6 +39,7 @@ public sealed class ChatConnection : IAsyncDisposable
             .Build();
 
         hub.On<IncomingEncryptedMessage>("ReceiveMessage", message => Post(() => MessageReceived?.Invoke(Decrypt(message))));
+        hub.On("SocialChanged", () => Post(() => SocialChanged?.Invoke()));
         hub.Reconnecting += _ =>
         {
             Post(() => StateChanged?.Invoke("实时连接正在重连…"));

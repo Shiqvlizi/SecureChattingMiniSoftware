@@ -20,7 +20,7 @@ public sealed class ChatHub(SessionStore sessions, UserStore users) : Hub
             return;
         }
 
-        await Groups.AddToGroupAsync(Context.ConnectionId, UserGroup(userId));
+        await Groups.AddToGroupAsync(Context.ConnectionId, ChatGroups.User(userId));
         await base.OnConnectedAsync();
     }
 
@@ -46,8 +46,6 @@ public sealed class ChatHub(SessionStore sessions, UserStore users) : Hub
 
         var nickname = users.GetNickname(senderUserId) ?? senderUserId;
         var message = new ChatDeliveryMessage(senderUserId, nickname, targetUserId, payload!, DateTimeOffset.UtcNow);
-        await Clients.Group(UserGroup(targetUserId)).SendAsync("ReceiveMessage", message);
+        await Clients.Group(ChatGroups.User(targetUserId)).SendAsync("ReceiveMessage", message);
     }
-
-    private static string UserGroup(string userId) => $"user:{userId}";
 }

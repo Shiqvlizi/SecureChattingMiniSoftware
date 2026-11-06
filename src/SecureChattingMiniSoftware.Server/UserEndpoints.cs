@@ -106,7 +106,7 @@ public static class UserEndpoints
         });
 
         // 发送好友申请。对方此前也申请过你 → 直接互相成为好友（避免两边都挂着待处理）。
-        app.MapPost("/api/users/friend-requests", async (SendFriendRequestRequest request, HttpContext http, UserStore users, FriendStore friends, FriendRequestStore requests, SessionStore sessions) =>
+        app.MapPost("/api/users/friend-requests", async (SendFriendRequestRequest request, HttpContext http, UserStore users, FriendStore friends, FriendRequestStore requests, FriendshipNotifier notifier, SessionStore sessions) =>
         {
             var requesterUserId = UserIds.Normalize(request.RequesterUserId);
             var targetUserId = UserIds.Normalize(request.TargetUserId);
@@ -137,10 +137,16 @@ public static class UserEndpoints
                 await requests.RemoveAsync(targetUserId, requesterUserId);
                 await friends.AddAsync(requesterUserId, targetUserId);
                 await friends.AddAsync(targetUserId, requesterUserId);
+
+                // 双向都受影响：一边多了一个好友，另一边少了待处理申请
+                await notifier.NotifyAsync(requesterUserId);
+                await notifier.NotifyAsync(targetUserId);
+
                 return Results.Ok(new FriendRequestResult("accepted", targetProfile));
             }
 
             await requests.AddAsync(requesterUserId, targetUserId);
+            await notifier.NotifyAsync(targetUserId);
             return Results.Ok(new FriendRequestResult("pending", targetProfile));
         });
 
@@ -164,7 +170,7 @@ public static class UserEndpoints
         });
 
         // 同意：双向建立好友关系，并清掉这条申请
-        app.MapPost("/api/users/{userId}/friend-requests/{requesterUserId}/accept", async (string userId, string requesterUserId, HttpContext http, UserStore users, FriendStore friends, FriendRequestStore requests, SessionStore sessions) =>
+        app.MapPost("/api/users/{userId}/friend-requests/{requesterUserId}/accept", async (string userId, string requesterUserId, HttpContext http, UserStore users, FriendStore friends, FriendRequestStore requests, FriendshipNotifier notifier, SessionStore sessions) =>
         {
             var ownerUserId = UserIds.Normalize(userId);
             var requester = UserIds.Normalize(requesterUserId);
@@ -182,6 +188,9 @@ public static class UserEndpoints
             await friends.AddAsync(ownerUserId, requester);
             await friends.AddAsync(requester, ownerUserId);
             await requests.RemoveAsync(requester, ownerUserId);
+
+            // 申请人那边要立刻看到新好友，不用自己点刷新
+            await notifier.NotifyAsync(requester);
 
             return Results.Ok(users.GetProfile(requester));
         });

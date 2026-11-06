@@ -80,6 +80,7 @@ public partial class ChatViewModel : ObservableObject
         Requests.FriendAccepted += OnFriendAccepted;
         _connection.MessageReceived += OnMessageReceived;
         _connection.StateChanged += OnConnectionStateChanged;
+        _connection.SocialChanged += OnSocialChanged;
     }
 
     /// <summary>侧栏的好友申请区块。它只负责申请本身，联系人仍由这里管。</summary>
@@ -310,6 +311,9 @@ public partial class ChatViewModel : ObservableObject
         ChatTitle = value.Name;
         ChatSubtitle = value.UserId;
         Messages = _conversations.Get(value.UserId);
+
+        // 打开会话即视为已读
+        value.UnreadCount = 0;
         RefreshFailedState();
     }
 
@@ -323,14 +327,20 @@ public partial class ChatViewModel : ObservableObject
             return;
         }
 
+        // 幂等：实时通知会触发重复刷新，已经在列表里的不要再加一遍（会丢未读数）
         foreach (var profile in result.Value)
         {
+            if (Contacts.Any(existing => existing.UserId == profile.UserId))
+            {
+                continue;
+            }
+
             Contacts.Add(ContactItem.FromProfile(profile));
         }
 
-        FriendStatus = result.Value.Count == 0
+        FriendStatus = Contacts.Count == 0
             ? "还没有好友，用唯一 ID 添加一个吧。"
-            : $"已加载 {result.Value.Count} 个好友。";
+            : $"已加载 {Contacts.Count} 个好友。";
     }
 
     /// <summary>好友申请被同意：把对方加进联系人并选中，开始聊天。</summary>
@@ -414,12 +424,44 @@ public partial class ChatViewModel : ObservableObject
             return;
         }
 
-        if (Contacts.FirstOrDefault(item => item.UserId == partnerId) is null)
+        var contact = Contacts.FirstOrDefault(item => item.UserId == partnerId);
+        if (contact is null)
         {
-            Contacts.Add(new ContactItem(partnerId, message.FromNickname));
+            contact = new ContactItem(partnerId, message.FromNickname);
+            Contacts.Add(contact);
             FriendStatus = $"收到来自 {message.FromNickname} 的消息，已加入联系人。";
         }
 
         _conversations.Append(partnerId, ChatMessageItem.Other(message.FromNickname, message.Content));
+
+        // 正在看这个会话就不算未读
+        if (SelectedContact?.UserId != partnerId)
+        {
+            contact.UnreadCount++;
+        }
+    }
+
+    /// <summary>服务端推来的“好友/申请变了”：重拉好友与申请，不需要用户手动刷新。</summary>
+    private void OnSocialChanged()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        _ = RefreshSocialAsync(_session);
+    }
+
+    private async Task RefreshSocialAsync(Session session)
+    {
+        try
+        {
+            await LoadFriendsAsync(session);
+            await Requests.LoadAsync(session);
+        }
+        catch (Exception)
+        {
+            // 刷新失败不该影响正在进行的会话，下次通知或手动刷新再补。
+        }
     }
 }

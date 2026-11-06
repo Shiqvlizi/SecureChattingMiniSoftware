@@ -9,6 +9,7 @@ builder.Services.AddSingleton<FriendStore>();
 builder.Services.AddSingleton<FriendRequestStore>();
 builder.Services.AddSingleton<SessionStore>();
 builder.Services.AddSingleton<LoginThrottle>();
+builder.Services.AddSingleton<FriendshipNotifier>();
 builder.Services.AddSignalR();
 builder.Services.AddAuthRateLimiting();
 
