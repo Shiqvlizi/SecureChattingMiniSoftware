@@ -11,6 +11,9 @@ public static class ChatLimits
     public const int NonceLength = 16;   // 12 字节 Base64
     public const int TagLength = 24;     // 16 字节 Base64
 
+    /// <summary>每个用户最多排队多少条离线消息，超了丢最旧的。</summary>
+    public const int MaxPendingPerUser = 200;
+
     public static bool IsWellFormed(EncryptedPayload? payload)
     {
         return payload is not null

@@ -21,6 +21,7 @@ public partial class AuthViewModel : ObservableObject
 
     private readonly ServerApi _api;
     private readonly ChatHistoryStore _history;
+    private readonly CryptoService _crypto;
 
     [ObservableProperty]
     private string _serverScheme = "http";
@@ -46,10 +47,11 @@ public partial class AuthViewModel : ObservableObject
     [ObservableProperty]
     private AuthMode _mode = AuthMode.Login;
 
-    public AuthViewModel(ServerApi api, ChatHistoryStore history)
+    public AuthViewModel(ServerApi api, ChatHistoryStore history, CryptoService crypto)
     {
         _api = api;
         _history = history;
+        _crypto = crypto;
     }
 
     public event Action<Session>? Authenticated;
@@ -116,14 +118,19 @@ public partial class AuthViewModel : ObservableObject
 
         var login = result.Value;
 
-        // 本地记录用登录密码派生的密钥加密，所以要赶在清空密码之前解锁。
+        // 本地记录和本机身份（RSA 私钥）都用登录密码派生的密钥保护，所以要赶在清空密码之前解锁。
         var historyUnlocked = _history.TryUnlock(login.UserId, Password);
+        var identityUnlocked = _crypto.TryUnlock(login.UserId, Password);
         Password = string.Empty;
 
         var nickname = string.IsNullOrWhiteSpace(login.Nickname) ? login.UserId : login.Nickname;
-        Status = historyUnlocked
-            ? $"登录成功：{nickname}"
-            : $"登录成功：{nickname}（本地记录无法加密保存，本次不落盘）";
+        Status = (historyUnlocked, identityUnlocked) switch
+        {
+            (true, true) => $"登录成功：{nickname}",
+            (false, true) => $"登录成功：{nickname}（本地记录无法加密保存，本次不落盘）",
+            (true, false) => $"登录成功：{nickname}（本机身份文件解不开，本次只能收新消息，离线消息和旧记录解不开）",
+            (false, false) => $"登录成功：{nickname}（本机存储不可用，记录不落盘、离线消息解不开）",
+        };
 
         Authenticated?.Invoke(new Session(
             UserId: login.UserId,

@@ -107,11 +107,19 @@ public partial class ChatViewModel : ObservableObject
         await Requests.LoadAsync(session);
         await RestoreHistoryAsync(session);
 
-        // 私钥不出本机，公钥要先交给服务端，别人才能给你加密。
-        var keyError = await _api.PublishPublicKeyAsync(session.BaseUrl, session.UserId, session.Token, _crypto.PublicKey);
-        if (keyError is not null)
+        // 私钥不出本机，公钥要先交给服务端，别人才能给你加密（也能给你发离线消息）。
+        var publicKey = _crypto.PublicKey;
+        if (publicKey is null)
         {
-            FriendStatus = $"公钥上传失败：{keyError}；别人暂时无法给你发加密消息。";
+            FriendStatus = "本机身份未解锁，公钥没上传：别人暂时无法给你发加密消息。";
+        }
+        else
+        {
+            var keyError = await _api.PublishPublicKeyAsync(session.BaseUrl, session.UserId, session.Token, publicKey);
+            if (keyError is not null)
+            {
+                FriendStatus = $"公钥上传失败：{keyError}；别人暂时无法给你发加密消息。";
+            }
         }
 
         ConnectionStatus = "正在连接实时服务…";

@@ -45,10 +45,12 @@ public sealed class ChatConnection : IAsyncDisposable
             Post(() => StateChanged?.Invoke("实时连接正在重连…"));
             return Task.CompletedTask;
         };
-        hub.Reconnected += _ =>
+        hub.Reconnected += async _ =>
         {
             Post(() => StateChanged?.Invoke("实时连接已恢复（端到端加密）"));
-            return Task.CompletedTask;
+
+            // 断线期间别人发来的消息会排到服务端队列里，重连后补取一次
+            await FetchPendingAsync(hub).ConfigureAwait(false);
         };
         hub.Closed += _ =>
         {
@@ -59,6 +61,25 @@ public sealed class ChatConnection : IAsyncDisposable
         _hub = hub;
         await hub.StartAsync().ConfigureAwait(false);
         Post(() => StateChanged?.Invoke("实时聊天已连接 · 消息端到端加密"));
+        await FetchPendingAsync(hub).ConfigureAwait(false);
+    }
+
+    /// <summary>取走服务端替我排队的离线消息（取出即删除），按顺序交给订阅方。</summary>
+    private async Task FetchPendingAsync(HubConnection hub)
+    {
+        try
+        {
+            var pending = await hub.InvokeAsync<IncomingEncryptedMessage[]>("GetPendingMessages").ConfigureAwait(false);
+            foreach (var message in pending)
+            {
+                var decrypted = Decrypt(message);
+                Post(() => MessageReceived?.Invoke(decrypted));
+            }
+        }
+        catch (Exception)
+        {
+            // 拉离线消息失败不该影响实时聊天，登录时再补。
+        }
     }
 
     /// <summary>
@@ -113,7 +134,7 @@ public sealed class ChatConnection : IAsyncDisposable
                 message.FromUserId,
                 message.FromNickname,
                 message.ToUserId,
-                "（这条消息无法解密：对方可能用的是你上一轮登录时的公钥）",
+                "（这条消息无法解密：对方使用的是你上一把公钥，或本机身份文件被重置过）",
                 message.SentAt);
         }
     }
