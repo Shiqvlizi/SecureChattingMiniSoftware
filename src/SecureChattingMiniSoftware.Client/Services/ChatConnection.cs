@@ -110,8 +110,22 @@ public sealed class ChatConnection : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            return ex.Message;
+            return DescribeFailure(ex);
         }
+    }
+
+    /// <summary>
+    /// 把统一异常包装成的第一行英文（"An unexpected error occurred invoking ..."）剥掉，
+    /// 只留服务端真正想告诉用户的那句话。
+    /// </summary>
+    private static string DescribeFailure(Exception exception)
+    {
+        const string marker = "HubException: ";
+        var message = exception.Message;
+        var index = message.LastIndexOf(marker, StringComparison.Ordinal);
+        return index >= 0
+            ? message[(index + marker.Length)..].Trim()
+            : message;
     }
 
     public async ValueTask DisposeAsync() => await DisposeHubAsync().ConfigureAwait(false);

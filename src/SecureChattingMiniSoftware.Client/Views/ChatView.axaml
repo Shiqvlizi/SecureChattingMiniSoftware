@@ -167,13 +167,13 @@
                                 <StackPanel>
                                     <TextBlock Text="{Binding Content}" TextWrapping="Wrap"
                                                FontSize="14" LineHeight="22" />
-                                    <StackPanel Orientation="Horizontal" Spacing="8"
-                                                HorizontalAlignment="Right" Margin="0,6,0,0">
-                                        <TextBlock Text="{Binding DeliveryText}" Classes="caption"
-                                                   Foreground="{DynamicResource ErrorBrush}"
-                                                   IsVisible="{Binding HasDeliveryNote}" />
-                                        <TextBlock Text="{Binding TimeText}" Classes="caption-soft" />
-                                    </StackPanel>
+                                    <TextBlock Text="{Binding DeliveryText}" Classes="caption"
+                                               Foreground="{DynamicResource ErrorBrush}"
+                                               IsVisible="{Binding HasDeliveryNote}"
+                                               TextWrapping="Wrap" HorizontalAlignment="Right"
+                                               Margin="0,6,0,0" />
+                                    <TextBlock Text="{Binding TimeText}" Classes="caption-soft"
+                                               HorizontalAlignment="Right" Margin="0,2,0,0" />
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
