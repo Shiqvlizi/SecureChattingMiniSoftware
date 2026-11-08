@@ -3,14 +3,16 @@ using Microsoft.AspNetCore.SignalR;
 namespace SecureChattingMiniSoftware.Server;
 
 /// <summary>
-/// 实时聊天入口，职责只有四件：连上来时验 Token 并分组、把密文信封按目标用户转发、
-/// 对方不在线就排队、上线后把排队的密文原样交还。业务规则（谁在线、消息怎么存）都在独立服务里。
+/// 实时聊天入口，职责只有五件：连上来时验 Token 并分组、把密文信封按目标用户转发、
+/// 对方不在线就排队、上线后把排队的密文原样交还、挡掉发得太频繁的请求。
+/// 业务规则（谁在线、消息怎么存、频率怎么算）都在独立服务里。
 /// </summary>
 public sealed class ChatHub(
     SessionStore sessions,
     UserStore users,
     PresenceTracker presence,
-    MessageStore messages) : Hub
+    MessageStore messages,
+    MessageRateLimiter throttle) : Hub
 {
     private const string UserIdItem = "userId";
 
@@ -49,9 +51,12 @@ public sealed class ChatHub(
     public async Task SendPrivateMessage(string userId, string token, string toUserId, EncryptedPayload payload)
     {
         var senderUserId = UserIds.Normalize(userId);
+
+        // 同一个账号只保留最新一次登录的 Token，别处重新登录会让这条连接上的发送失效。
+        // 必须抛错而不是静默 return：否则客户端会显示“已发送”，而消息其实被丢掉了。
         if (!sessions.IsValid(senderUserId, token))
         {
-            return;
+            throw new HubException("登录状态已失效（该账号在别处重新登录过），请重新登录。");
         }
 
         if (!ChatLimits.IsWellFormed(payload))
@@ -63,6 +68,12 @@ public sealed class ChatHub(
         if (string.IsNullOrEmpty(targetUserId) || !users.Exists(targetUserId))
         {
             return;
+        }
+
+        // 频率限制放在最后：先确认这是一条“合法可投递”的消息，再吃额度，避免畸形请求把人卡死
+        if (!throttle.TryAcquire(senderUserId))
+        {
+            throw new HubException($"发送太频繁，请 {MessageRateLimiter.WindowSeconds} 秒后再试。");
         }
 
         var nickname = users.GetNickname(senderUserId) ?? senderUserId;

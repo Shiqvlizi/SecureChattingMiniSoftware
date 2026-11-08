@@ -12,6 +12,7 @@ builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddSingleton<FriendshipNotifier>();
 builder.Services.AddSingleton<PresenceTracker>();
 builder.Services.AddSingleton<MessageStore>();
+builder.Services.AddSingleton<MessageRateLimiter>();
 builder.Services.AddSignalR();
 builder.Services.AddAuthRateLimiting();
 
