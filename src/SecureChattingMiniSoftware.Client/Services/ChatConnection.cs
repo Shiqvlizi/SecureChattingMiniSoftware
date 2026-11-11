@@ -130,6 +130,9 @@ public sealed class ChatConnection : IAsyncDisposable
 
     public async ValueTask DisposeAsync() => await DisposeHubAsync().ConfigureAwait(false);
 
+    /// <summary>主动断开实时连接（退出登录时用）。</summary>
+    public Task DisconnectAsync() => DisposeHubAsync();
+
     private IncomingChatMessage Decrypt(IncomingEncryptedMessage message)
     {
         try

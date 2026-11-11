@@ -12,6 +12,9 @@ public sealed record LoginUserResponse(string UserId, string SessionToken, strin
 
 public sealed record UserProfileResponse(string UserId, string Nickname, string? PublicKey);
 
+/// <summary>按昵称找回账号时返回的一条结果（只给登录页用，不带公钥）。</summary>
+public sealed record UserLookupResult(string UserId, string Nickname, DateTimeOffset CreatedAt);
+
 public sealed record ChangeNicknameRequest(string UserId, string NewNickname);
 
 public sealed record PublishPublicKeyRequest(string UserId, string PublicKey);

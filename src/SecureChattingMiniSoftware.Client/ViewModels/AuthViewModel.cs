@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SecureChattingMiniSoftware.Models;
@@ -47,6 +48,19 @@ public partial class AuthViewModel : ObservableObject
     [ObservableProperty]
     private AuthMode _mode = AuthMode.Login;
 
+    /// <summary>“忘了 ID”面板是否展开。</summary>
+    [ObservableProperty]
+    private bool _isLookupVisible;
+
+    [ObservableProperty]
+    private string _lookupNickname = string.Empty;
+
+    [ObservableProperty]
+    private string _lookupStatus = string.Empty;
+
+    /// <summary>按昵称查到的候选账号。</summary>
+    public ObservableCollection<FoundAccount> LookupResults { get; } = new();
+
     public AuthViewModel(ServerApi api, ChatHistoryStore history, CryptoService crypto)
     {
         _api = api;
@@ -76,6 +90,72 @@ public partial class AuthViewModel : ObservableObject
 
     [RelayCommand]
     private void ShowRegister() => Mode = AuthMode.Register;
+
+    /// <summary>展开/收起“忘了 ID”面板。</summary>
+    [RelayCommand]
+    private void ToggleLookup()
+    {
+        IsLookupVisible = !IsLookupVisible;
+        LookupStatus = IsLookupVisible ? "输入注册时用的昵称，点查找。" : string.Empty;
+    }
+
+    /// <summary>按昵称查唯一 ID（昵称不唯一，所以可能查到多个）。</summary>
+    [RelayCommand]
+    private async Task FindIdAsync()
+    {
+        var nickname = LookupNickname.Trim();
+        if (nickname.Length == 0)
+        {
+            LookupStatus = "请先输入昵称。";
+            return;
+        }
+
+        LookupStatus = "正在查找…";
+        LookupResults.Clear();
+
+        var result = await _api.LookupByNicknameAsync(BaseUrl, nickname);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            LookupStatus = $"查找失败：{result.Error}";
+            return;
+        }
+
+        foreach (var account in result.Value)
+        {
+            LookupResults.Add(new FoundAccount(account.UserId, account.Nickname, account.CreatedAt));
+        }
+
+        LookupStatus = LookupResults.Count == 0
+            ? $"没有找到昵称为「{nickname}」的账号。"
+            : $"找到 {LookupResults.Count} 个账号，点一条把 ID 填进上面的登录框。";
+    }
+
+    /// <summary>点一条查找结果，把 ID 填进登录框。</summary>
+    [RelayCommand]
+    private void UseFoundId(FoundAccount? account)
+    {
+        if (account is null)
+        {
+            return;
+        }
+
+        UserId = account.UserId;
+        Mode = AuthMode.Login;
+        LookupStatus = $"已填入 {account.Nickname} 的 ID，输入密码即可登录。";
+    }
+
+    /// <summary>退出登录后回到认证页：清掉密码与查找结果，保留服务器地址和刚才的 ID 方便再登录。</summary>
+    public void ResetForLogout(string? lastUserId)
+    {
+        Password = string.Empty;
+        LookupNickname = string.Empty;
+        LookupResults.Clear();
+        LookupStatus = string.Empty;
+        IsLookupVisible = false;
+        Mode = AuthMode.Login;
+        UserId = lastUserId ?? string.Empty;
+        Status = "已退出登录。";
+    }
 
     [RelayCommand]
     private async Task RegisterAsync()

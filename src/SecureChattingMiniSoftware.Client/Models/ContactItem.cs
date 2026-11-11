@@ -35,6 +35,12 @@ public sealed partial class ContactItem : ObservableObject
     /// <summary>对方的 RSA 公钥（Base64）。好友资料里带回来；为空说明对方还没登录上传过公钥。</summary>
     public string? PublicKey { get; set; }
 
+    /// <summary>
+    /// 是不是“服务端确认过的好友”。历史记录、陌生人消息补进来的联系人这一项是 false，
+    /// 刷新好友列表时只摘掉 true 的那些，避免误删本地补进来的联系人。
+    /// </summary>
+    public bool IsFriend { get; set; }
+
     public bool HasUnread => UnreadCount > 0;
 
     /// <summary>超过 99 条就显示 99+，避免侧栏被撑开。</summary>

@@ -62,6 +62,10 @@ public partial class ChatViewModel : ObservableObject
     [ObservableProperty]
     private bool _hasFailedMessages;
 
+    /// <summary>删除好友前先问一句，防误点。</summary>
+    [ObservableProperty]
+    private bool _isConfirmingDelete;
+
     public bool HasSelectedContact => SelectedContact is not null;
 
     public ChatViewModel(
@@ -85,6 +89,40 @@ public partial class ChatViewModel : ObservableObject
 
     /// <summary>侧栏的好友申请区块。它只负责申请本身，联系人仍由这里管。</summary>
     public FriendRequestsViewModel Requests { get; }
+
+    /// <summary>退出登录后通知壳：拿着这个用户 ID 清本地密钥并切回认证页。</summary>
+    public event Action<string>? LoggedOut;
+
+    /// <summary>退出登录：断连接、清界面状态，再由壳去清本机密钥。</summary>
+    [RelayCommand]
+    private async Task LogoutAsync()
+    {
+        var lastUserId = UserId;
+        await LeaveAsync();
+        LoggedOut?.Invoke(lastUserId);
+    }
+
+    /// <summary>离开聊天页：断开实时连接并清掉内存里的会话与列表（本地加密文件不动）。</summary>
+    public async Task LeaveAsync()
+    {
+        await _connection.DisconnectAsync();
+
+        _session = null;
+        Contacts.Clear();
+        Requests.Reset();
+        _conversations.Reset();
+        SelectedContact = null;
+        Messages = new ObservableCollection<ChatMessageItem>();
+        OutgoingMessage = string.Empty;
+        HasFailedMessages = false;
+        IsConfirmingDelete = false;
+        Nickname = string.Empty;
+        UserId = string.Empty;
+        ChatTitle = "未选择联系人";
+        ChatSubtitle = "从左侧选择好友开始聊天";
+        ConnectionStatus = "已退出登录。";
+        FriendStatus = "登录后可以按好友唯一 ID 添加联系人。";
+    }
 
     /// <summary>登录成功后进入聊天页：加载好友与本地记录、上传公钥、建立实时连接。</summary>
     public async Task EnterAsync(Session session)
@@ -265,10 +303,19 @@ public partial class ChatViewModel : ObservableObject
         }
     }
 
-    /// <summary>删除好友：服务端删关系，客户端移出列表并清掉内存中的会话（本地加密文件保留）。</summary>
+    /// <summary>点“删除好友”先进入二次确认。</summary>
     [RelayCommand]
-    private async Task RemoveFriendAsync()
+    private void AskDeleteFriend() => IsConfirmingDelete = SelectedContact is not null;
+
+    [RelayCommand]
+    private void CancelDeleteFriend() => IsConfirmingDelete = false;
+
+    /// <summary>删除好友：服务端双向删除，客户端移出列表并清掉内存中的会话（本地加密文件保留）。</summary>
+    [RelayCommand]
+    private async Task DeleteFriendAsync()
     {
+        IsConfirmingDelete = false;
+
         if (_session is null || SelectedContact is null)
         {
             return;
@@ -285,7 +332,7 @@ public partial class ChatViewModel : ObservableObject
         Contacts.Remove(contact);
         _conversations.Remove(contact.UserId);
         SelectedContact = null;
-        FriendStatus = $"已删除好友：{contact.Name}（本地聊天记录仍保留）";
+        FriendStatus = $"已删除好友：{contact.Name}（双方的联系人里都会消失，本机聊天记录保留）";
     }
 
     private void RefreshFailedState()
@@ -335,7 +382,21 @@ public partial class ChatViewModel : ObservableObject
             return;
         }
 
-        // 幂等：实时通知会触发重复刷新，已经在列表里的不要再加一遍（会丢未读数）
+        var serverFriendIds = result.Value.Select(profile => profile.UserId).ToHashSet(StringComparer.Ordinal);
+
+        // 服务端已经不再是我好友的，从列表里摘掉：对方删了我、或者我自己在另一台机器上删了。
+        // 只清 IsFriend 的，历史记录/陌生人消息补进来的联系人留着。
+        foreach (var stale in Contacts.Where(item => item.IsFriend && !serverFriendIds.Contains(item.UserId)).ToArray())
+        {
+            Contacts.Remove(stale);
+            if (SelectedContact?.UserId == stale.UserId)
+            {
+                SelectedContact = null;
+                FriendStatus = $"{stale.Name} 已不是你的好友。";
+            }
+        }
+
+        // 幂等添加：已经在列表里的不要再加一遍（会丢未读数）
         foreach (var profile in result.Value)
         {
             if (Contacts.Any(existing => existing.UserId == profile.UserId))
@@ -343,21 +404,32 @@ public partial class ChatViewModel : ObservableObject
                 continue;
             }
 
-            Contacts.Add(ContactItem.FromProfile(profile));
+            var contact = ContactItem.FromProfile(profile);
+            contact.IsFriend = true;
+            Contacts.Add(contact);
         }
 
-        FriendStatus = Contacts.Count == 0
-            ? "还没有好友，用唯一 ID 添加一个吧。"
-            : $"已加载 {Contacts.Count} 个好友。";
+        if (FriendStatus.StartsWith("正在加载", StringComparison.Ordinal))
+        {
+            FriendStatus = Contacts.Count == 0
+                ? "还没有好友，用唯一 ID 添加一个吧。"
+                : $"已加载 {Contacts.Count} 个好友。";
+        }
     }
 
     /// <summary>好友申请被同意：把对方加进联系人并选中，开始聊天。</summary>
     private void OnFriendAccepted(UserProfileResponse profile)
     {
         var contact = ContactItem.FromProfile(profile);
+        contact.IsFriend = true;
+
         if (Contacts.All(existing => existing.UserId != contact.UserId))
         {
             Contacts.Add(contact);
+        }
+        else
+        {
+            contact = Contacts.First(existing => existing.UserId == contact.UserId);
         }
 
         SelectedContact = contact;

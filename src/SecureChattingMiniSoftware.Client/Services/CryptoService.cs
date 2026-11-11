@@ -156,6 +156,9 @@ public sealed class CryptoService : IDisposable
         }
     }
 
+    /// <summary>退出登录时释放本机身份：内存里的私钥立刻丢掉（加密文件仍留着，下次登录再解）。</summary>
+    public void Lock() => Dispose();
+
     private void Swap(RSA rsa)
     {
         lock (_gate)

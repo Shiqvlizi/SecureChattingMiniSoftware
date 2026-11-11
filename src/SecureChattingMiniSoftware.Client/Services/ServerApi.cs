@@ -32,6 +32,13 @@ public sealed class ServerApi(HttpClient http)
             Request(HttpMethod.Get, baseUrl, $"/api/users/{Uri.EscapeDataString(userId)}"),
             cancellationToken);
 
+    /// <summary>按昵称找回唯一 ID（登录页在没登录时用，所以不带 Token）。</summary>
+    public Task<ApiResult<List<UserLookupResult>>> LookupByNicknameAsync(
+        string baseUrl, string nickname, CancellationToken cancellationToken = default)
+        => SendForResultAsync<List<UserLookupResult>>(
+            Request(HttpMethod.Get, baseUrl, $"/api/users/lookup-by-nickname?nickname={Uri.EscapeDataString(nickname)}"),
+            cancellationToken);
+
     public async Task<ApiResult<List<UserProfileResponse>>> GetFriendsAsync(
         string baseUrl, string userId, string token, CancellationToken cancellationToken = default)
         => await SendForResultAsync<List<UserProfileResponse>>(

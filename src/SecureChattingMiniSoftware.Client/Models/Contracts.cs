@@ -13,6 +13,9 @@ public sealed record LoginUserResponse(string UserId, string SessionToken, strin
 
 public sealed record UserProfileResponse(string UserId, string Nickname, string? PublicKey);
 
+/// <summary>按昵称找回账号的一条结果（登录页用）。</summary>
+public sealed record UserLookupResult(string UserId, string Nickname, DateTimeOffset CreatedAt);
+
 public sealed record PublishPublicKeyRequest(string UserId, string PublicKey);
 
 public sealed record ApiError(string Message);

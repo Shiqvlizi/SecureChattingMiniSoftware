@@ -43,6 +43,25 @@ public sealed class UserStore
             ? new UserProfileResponse(user.UserId, user.Nickname, user.PublicKey)
             : null;
 
+    /// <summary>
+    /// 按昵称找回账号：昵称不唯一，所以返回列表（按注册时间排序，最多 20 条）。
+    /// 只给“忘了唯一 ID”的登录页用，所以不带公钥这类别的信息。
+    /// </summary>
+    public IReadOnlyList<StoredUser> FindByNickname(string nickname, int limit = 20)
+    {
+        var target = nickname.Trim();
+        if (target.Length == 0)
+        {
+            return [];
+        }
+
+        return _users.Values
+            .Where(user => string.Equals(user.Nickname, target, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(user => user.CreatedAt)
+            .Take(limit)
+            .ToArray();
+    }
+
     public async Task<bool> ChangeNicknameAsync(string userId, string newNickname)
     {
         if (!_users.TryGetValue(userId, out var user))

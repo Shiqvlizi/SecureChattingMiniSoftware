@@ -53,6 +53,16 @@ public static class UserEndpoints
             return Results.Ok(new LoginUserResponse(userId, token, users.GetNickname(userId) ?? userId));
         }).RequireRateLimiting(RateLimiting.AuthPolicy);
 
+        // 按昵称找回唯一 ID：登录页在没登录时用，所以不带 Bearer，靠按 IP 限流挡住批量枚举。
+        app.MapGet("/api/users/lookup-by-nickname", (string? nickname, UserStore users) =>
+        {
+            var results = users.FindByNickname(nickname ?? string.Empty)
+                .Select(user => new UserLookupResult(user.UserId, user.Nickname, user.CreatedAt))
+                .ToArray();
+
+            return Results.Ok(results);
+        }).RequireRateLimiting(RateLimiting.AuthPolicy);
+
         app.MapGet("/api/users/{userId}", (string userId, UserStore users) =>
         {
             var profile = users.GetProfile(UserIds.Normalize(userId));
@@ -210,8 +220,8 @@ public static class UserEndpoints
             return Results.Ok();
         });
 
-        // 删除好友：幂等，删了不存在的也返回 200。
-        app.MapDelete("/api/users/{userId}/friends/{friendUserId}", async (string userId, string friendUserId, HttpContext http, FriendStore friends, SessionStore sessions) =>
+        // 删除好友：双向删除（否则会出现“我删了他，他还挂着我”），幂等，删了不存在的也返回 200。
+        app.MapDelete("/api/users/{userId}/friends/{friendUserId}", async (string userId, string friendUserId, HttpContext http, FriendStore friends, FriendshipNotifier notifier, SessionStore sessions) =>
         {
             var ownerUserId = UserIds.Normalize(userId);
             if (!sessions.IsValid(ownerUserId, TokenAccess.ReadToken(http) ?? string.Empty))
@@ -219,7 +229,13 @@ public static class UserEndpoints
                 return Results.Unauthorized();
             }
 
-            await friends.RemoveAsync(ownerUserId, UserIds.Normalize(friendUserId));
+            var friendId = UserIds.Normalize(friendUserId);
+            await friends.RemoveAsync(ownerUserId, friendId);
+            await friends.RemoveAsync(friendId, ownerUserId);
+
+            // 对方的好友列表也得跟着变，通知他自己刷新
+            await notifier.NotifyAsync(friendId);
+
             return Results.Ok();
         });
     }

@@ -41,7 +41,7 @@
             <Grid Margin="20,24" RowDefinitions="Auto,Auto,Auto,*">
 
                 <!-- 自己 -->
-                <Grid ColumnDefinitions="36,*">
+                <Grid ColumnDefinitions="36,*,Auto">
                     <Border Width="36" Height="36" CornerRadius="18"
                             Background="{DynamicResource PrimaryBrush}">
                         <TextBlock Text="我" FontSize="13" Foreground="{DynamicResource OnPrimaryBrush}"
@@ -53,6 +53,8 @@
                         <TextBlock Classes="caption-soft" Text="{Binding UserId}"
                                    TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
                     </StackPanel>
+                    <Button Grid.Column="2" Classes="ghost" Content="退出" VerticalAlignment="Center"
+                            Margin="6,0,0,0" Command="{Binding LogoutCommand}" />
                 </Grid>
 
                 <!-- 添加好友 -->
@@ -144,10 +146,25 @@
             <Border BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,0,0,1"
                     Padding="28,22">
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" Classes="ghost danger" Content="删除好友"
-                            Command="{Binding RemoveFriendCommand}"
-                            IsVisible="{Binding HasSelectedContact}"
-                            Margin="0,0,52,0" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8"
+                                VerticalAlignment="Center" Margin="0,0,52,0"
+                                IsVisible="{Binding HasSelectedContact}">
+                        <!-- 平时：一个删除按钮 -->
+                        <Button Classes="ghost danger" Content="删除好友"
+                                Command="{Binding AskDeleteFriendCommand}"
+                                IsVisible="{Binding !IsConfirmingDelete}" />
+
+                        <!-- 点了之后：就地二次确认，不弹窗 -->
+                        <StackPanel Orientation="Horizontal" Spacing="8"
+                                    IsVisible="{Binding IsConfirmingDelete}">
+                            <TextBlock Classes="caption" Text="删除后双方联系人都消失，确定？"
+                                       VerticalAlignment="Center" />
+                            <Button Classes="secondary" Content="取消"
+                                    Command="{Binding CancelDeleteFriendCommand}" />
+                            <Button Classes="ghost danger" Content="确定删除"
+                                    Command="{Binding DeleteFriendCommand}" />
+                        </StackPanel>
+                    </StackPanel>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Classes="display-sm" Text="{Binding ChatTitle}" />
                         <TextBlock Classes="caption" Text="{Binding ChatSubtitle}" Margin="0,5,0,0" />
