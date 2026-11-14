@@ -29,6 +29,19 @@ public sealed class FriendStore
         }
     }
 
+    /// <summary>
+    /// 双向都在才算好友。正常流程里同意申请会同时写两条边、删除也会同时删两条，
+    /// 所以这个判断等价于“服务端认可的好友关系”；发消息时用它兜底，防止往非好友那里发。
+    /// </summary>
+    public bool AreFriends(string userA, string userB)
+    {
+        lock (_gate)
+        {
+            return _byOwner.TryGetValue(userA, out var a) && a.Contains(userB)
+                   && _byOwner.TryGetValue(userB, out var b) && b.Contains(userA);
+        }
+    }
+
     /// <summary>幂等：重复添加不报错，返回是否发生了新的写入。</summary>
     public async Task<bool> AddAsync(string ownerUserId, string friendUserId)
     {

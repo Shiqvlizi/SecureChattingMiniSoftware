@@ -205,8 +205,8 @@ public static class UserEndpoints
             return Results.Ok(users.GetProfile(requester));
         });
 
-        // 拒绝：只清掉申请，不建立任何关系
-        app.MapPost("/api/users/{userId}/friend-requests/{requesterUserId}/reject", async (string userId, string requesterUserId, HttpContext http, FriendRequestStore requests, SessionStore sessions) =>
+        // 拒绝：只清掉申请，不建立任何关系；但要告诉申请人被拒了，否则他那边一直停在“等对方同意”
+        app.MapPost("/api/users/{userId}/friend-requests/{requesterUserId}/reject", async (string userId, string requesterUserId, HttpContext http, UserStore users, FriendRequestStore requests, FriendshipNotifier notifier, SessionStore sessions) =>
         {
             var ownerUserId = UserIds.Normalize(userId);
             var requester = UserIds.Normalize(requesterUserId);
@@ -216,7 +216,13 @@ public static class UserEndpoints
                 return Results.Unauthorized();
             }
 
-            await requests.RemoveAsync(requester, ownerUserId);
+            var removed = await requests.RemoveAsync(requester, ownerUserId);
+            if (removed)
+            {
+                var nickname = users.GetNickname(ownerUserId) ?? ownerUserId;
+                await notifier.NotifyFriendRequestRejectedAsync(requester, ownerUserId, nickname);
+            }
+
             return Results.Ok();
         });
 

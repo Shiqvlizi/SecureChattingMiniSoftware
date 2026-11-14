@@ -25,6 +25,9 @@ public sealed class ChatConnection : IAsyncDisposable
     /// <summary>好友 / 好友申请有变化（服务端只发信号，具体内容由调用方自己刷新）。</summary>
     public event Action? SocialChanged;
 
+    /// <summary>我的好友申请被对方拒绝了（已在 UI 线程上触发）。</summary>
+    public event Action<FriendRequestRejected>? FriendRequestRejected;
+
     public bool IsConnected => _hub?.State == HubConnectionState.Connected;
 
     public async Task ConnectAsync(Session session)
@@ -40,6 +43,7 @@ public sealed class ChatConnection : IAsyncDisposable
 
         hub.On<IncomingEncryptedMessage>("ReceiveMessage", message => Post(() => MessageReceived?.Invoke(Decrypt(message))));
         hub.On("SocialChanged", () => Post(() => SocialChanged?.Invoke()));
+        hub.On<FriendRequestRejected>("FriendRequestRejected", rejected => Post(() => FriendRequestRejected?.Invoke(rejected)));
         hub.Reconnecting += _ =>
         {
             Post(() => StateChanged?.Invoke("实时连接正在重连…"));

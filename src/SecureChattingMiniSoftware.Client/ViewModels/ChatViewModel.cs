@@ -16,6 +16,9 @@ public partial class ChatViewModel : ObservableObject
     /// <summary>单条消息明文上限，和服务端 ChatLimits 的密文上限对应（4000 字 → Base64 密文约 5.4K）。</summary>
     private const int MaxMessageLength = 4000;
 
+    /// <summary>删除好友后联系人仍留在列表里，第二行显示这句（发消息会被服务端拒绝）。</summary>
+    private const string NotFriendStatus = "已不是好友，发消息会被拒绝";
+
     private readonly ServerApi _api;
     private readonly ChatConnection _connection;
     private readonly CryptoService _crypto;
@@ -85,6 +88,7 @@ public partial class ChatViewModel : ObservableObject
         _connection.MessageReceived += OnMessageReceived;
         _connection.StateChanged += OnConnectionStateChanged;
         _connection.SocialChanged += OnSocialChanged;
+        _connection.FriendRequestRejected += OnFriendRequestRejected;
     }
 
     /// <summary>侧栏的好友申请区块。它只负责申请本身，联系人仍由这里管。</summary>
@@ -141,9 +145,11 @@ public partial class ChatViewModel : ObservableObject
         };
         ConnectionStatus = "准备连接…";
 
+        // 先恢复本地历史里的联系人，再拉服务端好友列表：这样好友列表能顺带把
+        // “已不是好友”的状态标回历史联系人身上（重启后状态不会丢）。
+        await RestoreHistoryAsync(session);
         await LoadFriendsAsync(session);
         await Requests.LoadAsync(session);
-        await RestoreHistoryAsync(session);
 
         // 私钥不出本机，公钥要先交给服务端，别人才能给你加密（也能给你发离线消息）。
         var publicKey = _crypto.PublicKey;
@@ -198,7 +204,8 @@ public partial class ChatViewModel : ObservableObject
             return;
         }
 
-        if (Contacts.Any(contact => contact.UserId == friendId))
+        // 只有“确实是好友”才拦；删掉后仍留在列表里的那一栏允许重新搜索添加
+        if (Contacts.Any(contact => contact.UserId == friendId && contact.IsFriend))
         {
             FriendStatus = "这个好友已经在列表里。";
             FoundCandidate = null;
@@ -244,15 +251,8 @@ public partial class ChatViewModel : ObservableObject
         // 对方此前也申请过你：服务端直接建立了双向关系
         if (result.Value.Status == "accepted" && result.Value.Friend is not null)
         {
-            var accepted = ContactItem.FromProfile(result.Value.Friend);
-            accepted.IsFriend = true;
-            if (Contacts.All(existing => existing.UserId != accepted.UserId))
-            {
-                Contacts.Add(accepted);
-            }
-
-            SelectedContact = accepted;
-            FriendStatus = $"对方之前也申请过你，已直接成为好友：{accepted.Name}";
+            OnFriendAccepted(result.Value.Friend);
+            FriendStatus = $"对方之前也申请过你，已直接成为好友：{result.Value.Friend.Nickname}";
             return;
         }
 
@@ -378,10 +378,12 @@ public partial class ChatViewModel : ObservableObject
             return;
         }
 
-        Contacts.Remove(contact);
-        _conversations.Remove(contact.UserId);
-        SelectedContact = null;
-        FriendStatus = $"已删除好友：{contact.Name}（双方的联系人里都会消失，本机聊天记录保留）";
+        // 删除好友后不再移除这一栏：像 QQ/微信那样留着，只是状态变成“已不是好友”，
+        // 发消息会被服务端拒绝（气泡上出现红色感叹号），重新加回好友后自动恢复。
+        contact.IsFriend = false;
+        contact.Status = NotFriendStatus;
+        _conversations.Append(contact.UserId, ChatMessageItem.System($"你已把 {contact.Name} 从好友中删除，双方都不再是好友。"));
+        FriendStatus = $"已删除好友：{contact.Name}（重新搜索并加回后即可正常聊天）";
     }
 
     private void RefreshFailedState()
@@ -433,15 +435,19 @@ public partial class ChatViewModel : ObservableObject
 
         var serverFriendIds = result.Value.Select(profile => profile.UserId).ToHashSet(StringComparer.Ordinal);
 
-        // 服务端已经不再是我好友的，从列表里摘掉：对方删了我、或者我自己在另一台机器上删了。
-        // 只清 IsFriend 的，历史记录/陌生人消息补进来的联系人留着。
-        foreach (var stale in Contacts.Where(item => item.IsFriend && !serverFriendIds.Contains(item.UserId)).ToArray())
+        // 好友关系变了（对方删了我 / 恢复了）：联系人仍留在列表里，只切状态；
+        // 掉成非好友时补一条系统提示，让人知道从哪开始发不出消息了。
+        foreach (var contact in Contacts)
         {
-            Contacts.Remove(stale);
-            if (SelectedContact?.UserId == stale.UserId)
+            var isFriend = serverFriendIds.Contains(contact.UserId);
+            var wasFriend = contact.IsFriend;
+
+            contact.IsFriend = isFriend;
+            contact.Status = isFriend ? "点击开始聊天" : NotFriendStatus;
+
+            if (wasFriend && !isFriend)
             {
-                SelectedContact = null;
-                FriendStatus = $"{stale.Name} 已不是你的好友。";
+                _conversations.Append(contact.UserId, ChatMessageItem.System($"你和 {contact.Name} 已不是好友。"));
             }
         }
 
@@ -460,29 +466,33 @@ public partial class ChatViewModel : ObservableObject
 
         if (FriendStatus.StartsWith("正在加载", StringComparison.Ordinal))
         {
-            FriendStatus = Contacts.Count == 0
-                ? "还没有好友，用唯一 ID 添加一个吧。"
-                : $"已加载 {Contacts.Count} 个好友。";
+            FriendStatus = result.Value.Count > 0
+                ? $"已加载 {result.Value.Count} 个好友。"
+                : Contacts.Count > 0
+                    ? "目前没有好友（列表里保留的是已解除关系的联系人）。"
+                    : "还没有好友，用唯一 ID 添加一个吧。";
         }
     }
 
-    /// <summary>好友申请被同意：把对方加进联系人并选中，开始聊天。</summary>
+    /// <summary>好友申请被同意：把对方标回好友并选中，开始聊天（也用于删除后又加回来的情况）。</summary>
     private void OnFriendAccepted(UserProfileResponse profile)
     {
-        var contact = ContactItem.FromProfile(profile);
-        contact.IsFriend = true;
-
-        if (Contacts.All(existing => existing.UserId != contact.UserId))
+        var contact = Contacts.FirstOrDefault(item => item.UserId == profile.UserId);
+        if (contact is null)
         {
+            contact = ContactItem.FromProfile(profile);
             Contacts.Add(contact);
         }
-        else
-        {
-            contact = Contacts.First(existing => existing.UserId == contact.UserId);
-        }
 
+        contact.IsFriend = true;
+        contact.Status = "点击开始聊天";
+        contact.PublicKey ??= profile.PublicKey;
         SelectedContact = contact;
     }
+
+    /// <summary>对方拒绝了申请：申请人这边没有任何“列表变化”，所以单独给一句提示。</summary>
+    private void OnFriendRequestRejected(FriendRequestRejected rejected)
+        => FriendStatus = $"{rejected.ByNickname} 拒绝了你的好友申请。";
 
     private async Task RestoreHistoryAsync(Session session)
     {

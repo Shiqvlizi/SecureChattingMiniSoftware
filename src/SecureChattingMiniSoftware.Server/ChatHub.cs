@@ -10,6 +10,7 @@ namespace SecureChattingMiniSoftware.Server;
 public sealed class ChatHub(
     SessionStore sessions,
     UserStore users,
+    FriendStore friends,
     PresenceTracker presence,
     MessageStore messages,
     MessageRateLimiter throttle) : Hub
@@ -68,6 +69,13 @@ public sealed class ChatHub(
         if (string.IsNullOrEmpty(targetUserId) || !users.Exists(targetUserId))
         {
             return;
+        }
+
+        // 只允许好友之间互发。删好友之后列表里还留着对方，但消息发不出去（客户端会显示红色感叹号），
+        // 重新加回好友后自动恢复正常。
+        if (!friends.AreFriends(senderUserId, targetUserId))
+        {
+            throw new HubException("对方已不是你的好友，消息未发送。");
         }
 
         // 频率限制放在最后：先确认这是一条“合法可投递”的消息，再吃额度，避免畸形请求把人卡死

@@ -10,4 +10,12 @@ public sealed class FriendshipNotifier(IHubContext<ChatHub> hub)
 {
     public Task NotifyAsync(string userId)
         => hub.Clients.Group(ChatGroups.User(userId)).SendAsync("SocialChanged");
+
+    /// <summary>
+    /// 拒绝好友申请：这个动作不会让申请人那边“刷新”出任何变化（申请本来就不在他列表里），
+    /// 所以单独发一条带昵称的通知，让他知道是被拒了而不是对方没看见。
+    /// </summary>
+    public Task NotifyFriendRequestRejectedAsync(string requesterUserId, string byUserId, string byNickname)
+        => hub.Clients.Group(ChatGroups.User(requesterUserId))
+            .SendAsync("FriendRequestRejected", new FriendRequestRejected(byUserId, byNickname));
 }

@@ -27,6 +27,17 @@
             <Setter Property="BorderThickness" Value="0" />
         </Style>
 
+        <!-- 一行消息：左边可以挂红色感叹号（发送失败时），右边是气泡本身 -->
+        <Style Selector="Grid.message-row">
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Grid.message-row.mine">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+        </Style>
+        <Style Selector="Grid.message-row.system">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+
         <!-- 窄窗口下的尺寸由 code-behind 直接设定（类型选择器不匹配派生类型，class 写法不生效） -->
         <Style Selector="Border#Sidebar">
             <Setter Property="Width" Value="320" />
@@ -204,22 +215,34 @@
                 <ItemsControl ItemsSource="{Binding Messages}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:ChatMessageItem">
-                            <Border Classes="bubble"
-                                    Classes.mine="{Binding IsMine}"
-                                    Classes.system="{Binding IsSystem}"
-                                    MaxWidth="560" Padding="14,11" CornerRadius="12" Margin="0,0,0,10">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Content}" TextWrapping="Wrap"
-                                               FontSize="14" LineHeight="22" />
-                                    <TextBlock Text="{Binding DeliveryText}" Classes="caption"
-                                               Foreground="{DynamicResource ErrorBrush}"
-                                               IsVisible="{Binding HasDeliveryNote}"
-                                               TextWrapping="Wrap" HorizontalAlignment="Right"
-                                               Margin="0,6,0,0" />
-                                    <TextBlock Text="{Binding TimeText}" Classes="caption-soft"
-                                               HorizontalAlignment="Right" Margin="0,2,0,0" />
-                                </StackPanel>
-                            </Border>
+                            <Grid Classes="message-row"
+                                  Classes.mine="{Binding IsMine}"
+                                  Classes.system="{Binding IsSystem}"
+                                  ColumnDefinitions="Auto,Auto" Margin="0,0,0,10">
+
+                                <!-- 发送失败：气泡左侧常驻的红色感叹号（类似 QQ / 微信的一条未送达消息） -->
+                                <TextBlock Grid.Column="0" Text="!" FontWeight="Bold" FontSize="18"
+                                           Foreground="{DynamicResource ErrorBrush}"
+                                           VerticalAlignment="Center" Margin="0,0,8,0"
+                                           IsVisible="{Binding IsFailed}" />
+
+                                <Border Grid.Column="1" Classes="bubble"
+                                        Classes.mine="{Binding IsMine}"
+                                        Classes.system="{Binding IsSystem}"
+                                        MaxWidth="560" Padding="14,11" CornerRadius="12">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Content}" TextWrapping="Wrap"
+                                                   FontSize="14" LineHeight="22" />
+                                        <TextBlock Text="{Binding DeliveryText}" Classes="caption"
+                                                   Foreground="{DynamicResource ErrorBrush}"
+                                                   IsVisible="{Binding HasDeliveryNote}"
+                                                   TextWrapping="Wrap" HorizontalAlignment="Right"
+                                                   Margin="0,6,0,0" />
+                                        <TextBlock Text="{Binding TimeText}" Classes="caption-soft"
+                                                   HorizontalAlignment="Right" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>

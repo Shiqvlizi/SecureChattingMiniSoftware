@@ -31,6 +31,9 @@ public sealed record IncomingFriendRequest(
     string? PublicKey,
     DateTimeOffset CreatedAt);
 
+/// <summary>好友申请被拒绝的通知（服务端主动推给申请人）。</summary>
+public sealed record FriendRequestRejected(string ByUserId, string ByNickname);
+
 /// <summary>
 /// 一条加密消息的信封（与服务端同名 record 对应）。
 /// 服务端只转发这四个 Base64 字段，看不到正文，也看不到 AES 会话密钥。
