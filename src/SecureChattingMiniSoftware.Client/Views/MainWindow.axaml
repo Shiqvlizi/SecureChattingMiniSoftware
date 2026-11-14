@@ -14,6 +14,11 @@
         Background="{DynamicResource CanvasBrush}">
 
     <Grid>
+        <!-- 焦点接收器：点空白处时把焦点交给它，这样输入框就不再保持聚焦（0 尺寸、不参与 Tab） -->
+        <Border x:Name="FocusSink" Width="0" Height="0" Focusable="True"
+                KeyboardNavigation.IsTabStop="False"
+                HorizontalAlignment="Left" VerticalAlignment="Top" />
+
         <!-- 未登录 -> 认证页；已登录 -> 聊天页 -->
         <Grid IsVisible="{Binding !IsAuthenticated}">
             <views:AuthView DataContext="{Binding Auth}" />
