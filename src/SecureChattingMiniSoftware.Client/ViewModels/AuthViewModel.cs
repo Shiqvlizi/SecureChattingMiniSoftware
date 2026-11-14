@@ -30,8 +30,12 @@ public partial class AuthViewModel : ObservableObject
     [ObservableProperty]
     private string _serverHost = "127.0.0.1";
 
+    /// <summary>
+    /// 端口用字符串接收，提交时再解析成 int。
+    /// 如果直接绑 int，用户把框清空或输入非数字时，绑定层会抛 InvalidCastException 并把异常显示在界面上。
+    /// </summary>
     [ObservableProperty]
-    private int _serverPort = 5080;
+    private string _serverPort = "5080";
 
     [ObservableProperty]
     private string _nickname = $"用户{Random.Shared.Next(1000, 9999)}";
@@ -81,7 +85,12 @@ public partial class AuthViewModel : ObservableObject
         ? "昵称可重复，唯一 ID 由服务端生成；忘了可以用昵称找回。"
         : "唯一 ID 是注册时由服务端生成的 10 位数字。";
 
-    private string BaseUrl => $"{NormalizeScheme(ServerScheme)}://{ServerHost.Trim()}:{ServerPort}";
+    private string BaseUrl => $"{NormalizeScheme(ServerScheme)}://{ServerHost.Trim()}:{Port}";
+
+    /// <summary>解析后的端口；框里还没填好时先按默认 5080 算，真正校验在 <see cref="Validate"/> 里做。</summary>
+    private int Port => int.TryParse(ServerPort.Trim(), out var port) ? port : DefaultPort;
+
+    private const int DefaultPort = 5080;
 
     partial void OnModeChanged(AuthMode value)
     {
@@ -224,7 +233,7 @@ public partial class AuthViewModel : ObservableObject
             Token: login.SessionToken,
             ServerScheme: NormalizeScheme(ServerScheme),
             ServerHost: ServerHost.Trim(),
-            ServerPort: ServerPort));
+            ServerPort: Port));
     }
 
     private static string NormalizeScheme(string? scheme)
@@ -238,9 +247,9 @@ public partial class AuthViewModel : ObservableObject
             return false;
         }
 
-        if (ServerPort is < 1 or > 65535)
+        if (!int.TryParse(ServerPort.Trim(), out var port) || port is < 1 or > 65535)
         {
-            Status = "端口范围应为 1-65535。";
+            Status = "端口要填 1-65535 之间的数字（默认 5080）。";
             return false;
         }
 
