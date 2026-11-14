@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using SecureChattingMiniSoftware.Models;
 using SecureChattingMiniSoftware.ViewModels;
@@ -22,6 +24,10 @@ public partial class ChatView : UserControl
     public ChatView()
     {
         InitializeComponent();
+
+        // Enter 必须在“隧道阶段”拦下来：AcceptsReturn 的 TextBox 会在冒泡阶段自己插入换行并吃掉事件。
+        MessageInput.AddHandler(KeyDownEvent, OnMessageInputKeyDown, RoutingStrategies.Tunnel);
+
         SizeChanged += (_, _) => ApplyDensity(Bounds.Width);
         DataContextChanged += (_, _) => AttachToViewModel();
     }
@@ -65,6 +71,27 @@ public partial class ChatView : UserControl
     }
 
     private void OnMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e) => ScrollToEnd();
+
+    /// <summary>
+    /// 输入框的键盘约定：Enter 发送，Shift+Enter 换行。
+    /// 属于纯 UI 行为（键盘手势），所以放在 code-behind；真正的发送逻辑仍在 ViewModel 的命令里。
+    /// </summary>
+    private void OnMessageInputKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            // Shift+Enter 交给 TextBox 自己插入换行
+            return;
+        }
+
+        if (DataContext is ChatViewModel viewModel && viewModel.SendCommand.CanExecute(null))
+        {
+            viewModel.SendCommand.Execute(null);
+        }
+
+        // 不管能不能发出去，都不让 Enter 在这里插一个换行
+        e.Handled = true;
+    }
 
     /// <summary>
     /// 等一轮布局完成再滚：新气泡这时才真正进入可视区，立刻 ScrollToEnd 会滚不到位。

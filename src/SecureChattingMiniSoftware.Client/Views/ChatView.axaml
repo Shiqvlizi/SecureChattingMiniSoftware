@@ -63,12 +63,35 @@
                         <TextBlock Classes="label" Text="好友" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Classes="ghost" Content="刷新" Margin="0,0,2,0"
                                 Command="{Binding RefreshFriendsCommand}" />
-                        <Button Grid.Column="2" Classes="ghost" Content="添加"
-                                Command="{Binding AddFriendCommand}" />
+                        <Button Grid.Column="2" Classes="ghost" Content="搜索"
+                                Command="{Binding SearchFriendCommand}" />
                     </Grid>
                     <TextBox Text="{Binding FriendLookupId}" PlaceholderText="对方唯一 ID" Margin="0,8,0,0" />
                     <TextBlock x:Name="AddFriendHint" Classes="caption-soft"
-                               Text="输入对方唯一 ID 后点添加" Margin="0,8,0,0" />
+                               Text="输入对方唯一 ID 后点搜索" Margin="0,8,0,0" />
+
+                    <!-- 搜索结果：先确认是谁，再点「添加」发申请 -->
+                    <Border IsVisible="{Binding HasCandidate}" Margin="0,8,0,0"
+                            Background="{DynamicResource SurfaceCardBrush}" CornerRadius="8" Padding="10,8">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Border Width="32" Height="32" CornerRadius="16"
+                                    Background="{DynamicResource SurfaceStrongBrush}">
+                                <TextBlock Text="{Binding FoundCandidate.Initial}" FontSize="12"
+                                           FontWeight="Medium"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding FoundCandidate.Name}" FontSize="13"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="caption-soft" Text="{Binding FoundCandidate.UserId}"
+                                           TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                            </StackPanel>
+                            <Button Grid.Column="2" Content="添加" Height="30" MinHeight="30" Padding="12,0"
+                                    FontSize="12" VerticalAlignment="Center"
+                                    Command="{Binding AddFriendCommand}" />
+                        </Grid>
+                    </Border>
+
                     <TextBlock Classes="caption" Text="{Binding FriendStatus}"
                                TextWrapping="Wrap" Margin="0,6,0,0" />
                 </StackPanel>
@@ -205,7 +228,8 @@
                     <Border Background="{DynamicResource CanvasBrush}"
                             BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="1"
                             CornerRadius="12" Padding="6">
-                        <TextBox Text="{Binding OutgoingMessage}" AcceptsReturn="True" TextWrapping="Wrap"
+                        <TextBox x:Name="MessageInput" Text="{Binding OutgoingMessage}"
+                                 AcceptsReturn="True" TextWrapping="Wrap"
                                  BorderThickness="0" Background="Transparent" MinHeight="76"
                                  Padding="10" VerticalContentAlignment="Top" />
                     </Border>

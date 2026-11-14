@@ -164,12 +164,21 @@ public partial class ChatViewModel : ObservableObject
         await _connection.ConnectAsync(session);
     }
 
+    /// <summary>按 ID 搜索到的账号；没搜到就是 null（界面据此显示“没有这个账号”）。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCandidate))]
+    private FriendCandidate? _foundCandidate;
+
+    public bool HasCandidate => FoundCandidate is not null;
+
+    /// <summary>第一步：按唯一 ID 搜索，先让人看到搜到的是谁，再决定要不要加。</summary>
     [RelayCommand]
-    private async Task AddFriendAsync()
+    private async Task SearchFriendAsync()
     {
         if (_session is null)
         {
             FriendStatus = "请先登录。";
+            FoundCandidate = null;
             return;
         }
 
@@ -177,35 +186,66 @@ public partial class ChatViewModel : ObservableObject
         var friendId = FriendLookupId.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(friendId))
         {
-            FriendStatus = "请输入好友唯一 ID。";
+            FriendStatus = "请输入对方唯一 ID。";
+            FoundCandidate = null;
             return;
         }
 
         if (friendId == UserId)
         {
             FriendStatus = "不能添加自己。";
+            FoundCandidate = null;
             return;
         }
 
         if (Contacts.Any(contact => contact.UserId == friendId))
         {
             FriendStatus = "这个好友已经在列表里。";
+            FoundCandidate = null;
             return;
         }
 
-        var result = await _api.SendFriendRequestAsync(_session.BaseUrl, _session.UserId, _session.Token, friendId);
+        FoundCandidate = null;
+        FriendStatus = "正在搜索…";
+
+        var result = await _api.GetProfileAsync(_session.BaseUrl, friendId);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            FriendStatus = result.StatusCode == 404
+                ? $"没有找到 ID 为 {friendId} 的账号。"
+                : $"搜索失败：{result.Error}";
+            return;
+        }
+
+        FoundCandidate = new FriendCandidate(result.Value.UserId, result.Value.Nickname);
+        FriendStatus = $"找到 {FoundCandidate.Name}，点「添加」发送好友申请。";
+    }
+
+    /// <summary>第二步：对搜索结果发送好友申请。</summary>
+    [RelayCommand]
+    private async Task AddFriendAsync()
+    {
+        if (_session is null || FoundCandidate is null)
+        {
+            return;
+        }
+
+        var candidate = FoundCandidate;
+        var result = await _api.SendFriendRequestAsync(_session.BaseUrl, _session.UserId, _session.Token, candidate.UserId);
         if (!result.IsSuccess || result.Value is null)
         {
             FriendStatus = $"发送申请失败：{result.Error}";
             return;
         }
 
+        FoundCandidate = null;
         FriendLookupId = string.Empty;
 
         // 对方此前也申请过你：服务端直接建立了双向关系
         if (result.Value.Status == "accepted" && result.Value.Friend is not null)
         {
             var accepted = ContactItem.FromProfile(result.Value.Friend);
+            accepted.IsFriend = true;
             if (Contacts.All(existing => existing.UserId != accepted.UserId))
             {
                 Contacts.Add(accepted);
@@ -216,7 +256,7 @@ public partial class ChatViewModel : ObservableObject
             return;
         }
 
-        FriendStatus = $"好友申请已发送给 {result.Value.Friend?.Nickname ?? friendId}，等对方同意。";
+        FriendStatus = $"好友申请已发送给 {candidate.Name}，等对方同意。";
     }
 
     /// <summary>手动刷新好友和申请。对方同意你的申请后，靠这个把新好友拉进来（目前没有推送）。</summary>
