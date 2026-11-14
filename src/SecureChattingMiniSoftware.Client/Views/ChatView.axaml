@@ -215,34 +215,44 @@
                 <ItemsControl ItemsSource="{Binding Messages}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:ChatMessageItem">
-                            <Grid Classes="message-row"
-                                  Classes.mine="{Binding IsMine}"
-                                  Classes.system="{Binding IsSystem}"
-                                  ColumnDefinitions="Auto,Auto" Margin="0,0,0,10">
+                            <StackPanel Margin="0,0,0,10">
+                                <Grid Classes="message-row"
+                                      Classes.mine="{Binding IsMine}"
+                                      Classes.system="{Binding IsSystem}"
+                                      ColumnDefinitions="Auto,Auto">
 
-                                <!-- 发送失败：气泡左侧常驻的红色感叹号（类似 QQ / 微信的一条未送达消息） -->
-                                <TextBlock Grid.Column="0" Text="!" FontWeight="Bold" FontSize="18"
+                                    <!-- 发送失败：气泡左侧常驻的红色感叹号（类似 QQ / 微信的一条未送达消息） -->
+                                    <TextBlock Grid.Column="0" Text="!" FontWeight="Bold" FontSize="18"
+                                               Foreground="{DynamicResource ErrorBrush}"
+                                               VerticalAlignment="Center" Margin="0,0,8,0"
+                                               IsVisible="{Binding IsFailed}" />
+
+                                    <Border Grid.Column="1" Classes="bubble"
+                                            Classes.mine="{Binding IsMine}"
+                                            Classes.system="{Binding IsSystem}"
+                                            MaxWidth="560" Padding="14,11" CornerRadius="12">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Content}" TextWrapping="Wrap"
+                                                       FontSize="14" LineHeight="22" />
+                                            <!-- 发送中：还贴在气泡里（马上就消失了） -->
+                                            <TextBlock Text="{Binding DeliveryText}" Classes="caption"
+                                                       Foreground="{DynamicResource ErrorBrush}"
+                                                       IsVisible="{Binding IsPending}"
+                                                       TextWrapping="Wrap" HorizontalAlignment="Right"
+                                                       Margin="0,6,0,0" />
+                                            <TextBlock Text="{Binding TimeText}" Classes="caption-soft"
+                                                       HorizontalAlignment="Right" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <!-- 发送失败的原因：居中的一行提示（和微信“消息已发出，但被对方拒收了”一样） -->
+                                <TextBlock Text="{Binding DeliveryText}" Classes="caption"
                                            Foreground="{DynamicResource ErrorBrush}"
-                                           VerticalAlignment="Center" Margin="0,0,8,0"
-                                           IsVisible="{Binding IsFailed}" />
-
-                                <Border Grid.Column="1" Classes="bubble"
-                                        Classes.mine="{Binding IsMine}"
-                                        Classes.system="{Binding IsSystem}"
-                                        MaxWidth="560" Padding="14,11" CornerRadius="12">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Content}" TextWrapping="Wrap"
-                                                   FontSize="14" LineHeight="22" />
-                                        <TextBlock Text="{Binding DeliveryText}" Classes="caption"
-                                                   Foreground="{DynamicResource ErrorBrush}"
-                                                   IsVisible="{Binding HasDeliveryNote}"
-                                                   TextWrapping="Wrap" HorizontalAlignment="Right"
-                                                   Margin="0,6,0,0" />
-                                        <TextBlock Text="{Binding TimeText}" Classes="caption-soft"
-                                                   HorizontalAlignment="Right" Margin="0,2,0,0" />
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
+                                           IsVisible="{Binding IsFailed}"
+                                           TextWrapping="Wrap" HorizontalAlignment="Center"
+                                           MaxWidth="560" Margin="0,4,0,0" />
+                            </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
