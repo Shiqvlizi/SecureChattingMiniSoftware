@@ -53,8 +53,12 @@
                         <TextBlock Classes="caption-soft" Text="{Binding UserId}"
                                    TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
                     </StackPanel>
-                    <Button Grid.Column="2" Classes="ghost" Content="退出" VerticalAlignment="Center"
-                            Margin="6,0,0,0" Command="{Binding LogoutCommand}" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                        <Button x:Name="CopyUserIdButton" Classes="ghost" Content="复制"
+                                ToolTip.Tip="复制我的唯一 ID"
+                                Click="OnCopyUserIdClick" />
+                        <Button Classes="ghost" Content="退出" Command="{Binding LogoutCommand}" />
+                    </StackPanel>
                 </Grid>
 
                 <!-- 添加好友 -->

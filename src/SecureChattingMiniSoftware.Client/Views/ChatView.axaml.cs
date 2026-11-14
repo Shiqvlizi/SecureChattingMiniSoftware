@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using SecureChattingMiniSoftware.Models;
@@ -98,6 +99,34 @@ public partial class ChatView : UserControl
     /// </summary>
     private void ScrollToEnd()
         => Dispatcher.UIThread.Post(() => MessagesScroll.ScrollToEnd(), DispatcherPriority.Background);
+
+    /// <summary>
+    /// 把“我的唯一 ID”写进剪贴板。剪贴板挂在 TopLevel 上、属于视图层能力，
+    /// 所以放在 code-behind；复制成功后的那句提示仍交给 ViewModel 决定。
+    /// </summary>
+    private async void OnCopyUserIdClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ChatViewModel viewModel || string.IsNullOrWhiteSpace(viewModel.UserId))
+        {
+            return;
+        }
+
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await clipboard.SetTextAsync(viewModel.UserId);
+            viewModel.NotifyUserIdCopied();
+        }
+        catch (Exception)
+        {
+            // 剪贴板被别的程序占用时不该影响聊天，静默失败即可（用户可以手选中复制）。
+        }
+    }
 
     private void ApplyDensity(double width)
     {

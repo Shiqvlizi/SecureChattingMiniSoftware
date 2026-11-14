@@ -343,6 +343,15 @@ public partial class ChatViewModel : ObservableObject
         }
     }
 
+    /// <summary>复制唯一 ID 后给一句反馈（剪贴板写入本身在 View 里做，VM 只负责说结果）。</summary>
+    public void NotifyUserIdCopied()
+    {
+        if (!string.IsNullOrWhiteSpace(UserId))
+        {
+            FriendStatus = $"已复制你的唯一 ID：{UserId}";
+        }
+    }
+
     /// <summary>点“删除好友”先进入二次确认。</summary>
     [RelayCommand]
     private void AskDeleteFriend() => IsConfirmingDelete = SelectedContact is not null;
