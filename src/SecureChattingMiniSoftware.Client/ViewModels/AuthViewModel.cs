@@ -76,12 +76,18 @@ public partial class AuthViewModel : ObservableObject
 
     public bool IsRegisterMode => Mode == AuthMode.Register;
 
+    /// <summary>登录/注册共用的那一行提示。放在共用区且高度固定，所以切换 tab 时卡片不会变高变矮。</summary>
+    public string ModeHint => Mode == AuthMode.Register
+        ? "昵称可重复，唯一 ID 由服务端生成；忘了可以用昵称找回。"
+        : "唯一 ID 是注册时由服务端生成的 10 位数字。";
+
     private string BaseUrl => $"{NormalizeScheme(ServerScheme)}://{ServerHost.Trim()}:{ServerPort}";
 
     partial void OnModeChanged(AuthMode value)
     {
         OnPropertyChanged(nameof(IsLoginMode));
         OnPropertyChanged(nameof(IsRegisterMode));
+        OnPropertyChanged(nameof(ModeHint));
         Status = value == AuthMode.Login ? "请输入唯一 ID 和密码登录。" : "请输入昵称和密码注册。";
     }
 

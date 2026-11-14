@@ -53,6 +53,7 @@
                     </StackPanel>
 
                     <!-- 登录表单 -->
+                    <!-- 登录表单：只有输入和按钮，和注册表单保持同样的行数 -->
                     <StackPanel IsVisible="{Binding IsLoginMode}" Margin="0,20,0,0">
                         <TextBlock Classes="label" Text="唯一 ID" />
                         <TextBox Text="{Binding UserId}" Margin="0,6,0,0" />
@@ -62,42 +63,9 @@
 
                         <Button Content="登录进入聊天" Command="{Binding LoginCommand}"
                                 Height="44" Margin="0,24,0,0" HorizontalAlignment="Stretch" />
-
-                        <!-- 忘了 ID：按昵称找回 -->
-                        <Button Classes="ghost" Content="忘了唯一 ID？按昵称找回来"
-                                Command="{Binding ToggleLookupCommand}"
-                                HorizontalAlignment="Left" Margin="0,4,0,0" />
-
-                        <StackPanel IsVisible="{Binding IsLookupVisible}" Margin="0,6,0,0">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <TextBox Text="{Binding LookupNickname}" PlaceholderText="注册时用的昵称" />
-                                <Button Grid.Column="1" Classes="secondary" Content="查找"
-                                        Margin="8,0,0,0" Height="36" Command="{Binding FindIdCommand}" />
-                            </Grid>
-
-                            <TextBlock Classes="caption-soft" Text="{Binding LookupStatus}"
-                                       TextWrapping="Wrap" Margin="0,8,0,0" />
-
-                            <ItemsControl ItemsSource="{Binding LookupResults}" Margin="0,4,0,0">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="models:FoundAccount">
-                                        <Button Classes="ghost" Margin="0,4,0,0"
-                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                                                Command="{Binding $parent[ItemsControl].((vm:AuthViewModel)DataContext).UseFoundIdCommand}"
-                                                CommandParameter="{Binding}">
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Nickname}" FontSize="13" />
-                                                <TextBlock Text="{Binding Detail}" Classes="caption-soft"
-                                                           Margin="0,2,0,0" />
-                                            </StackPanel>
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
                     </StackPanel>
 
-                    <!-- 注册表单 -->
+                    <!-- 注册表单：行数与登录表单一致（提示挪到共用区，切 tab 时卡片高度不变） -->
                     <StackPanel IsVisible="{Binding IsRegisterMode}" Margin="0,20,0,0">
                         <TextBlock Classes="label" Text="昵称" />
                         <TextBox Text="{Binding Nickname}" Margin="0,6,0,0" />
@@ -105,16 +73,57 @@
                         <TextBlock Classes="label" Text="密码" Margin="0,16,0,0" />
                         <TextBox Text="{Binding Password}" PasswordChar="●" Margin="0,6,0,0" />
 
-                        <TextBlock Classes="caption-soft" Text="昵称可重复，唯一 ID 由服务端生成。忘了可以用昵称找回。"
-                                   TextWrapping="Wrap" Margin="0,10,0,0" />
-
                         <Button Content="注册账号" Command="{Binding RegisterCommand}"
                                 Height="44" Margin="0,24,0,0" HorizontalAlignment="Stretch" />
                     </StackPanel>
 
-                    <!-- 状态提示 -->
-                    <TextBlock Classes="caption" Text="{Binding Status}"
-                               TextWrapping="Wrap" Margin="0,22,0,0" />
+                    <!-- 共用提示：固定高度，两种模式占位相同 -->
+                    <Border Height="34" Margin="0,10,0,0">
+                        <TextBlock Classes="caption-soft" Text="{Binding ModeHint}"
+                                   TextWrapping="Wrap" VerticalAlignment="Top" />
+                    </Border>
+
+                    <!-- 找回入口：固定高度，注册模式下留空但占位（避免切 tab 跳变） -->
+                    <Border Height="30" Margin="0,2,0,0">
+                        <Button Classes="ghost" Content="忘了唯一 ID？按昵称找回来"
+                                Command="{Binding ToggleLookupCommand}"
+                                HorizontalAlignment="Left" IsVisible="{Binding IsLoginMode}" />
+                    </Border>
+
+                    <!-- 查找面板：只在登录模式、且展开时出现 -->
+                    <StackPanel IsVisible="{Binding IsLookupVisible}" Margin="0,6,0,0">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBox Text="{Binding LookupNickname}" PlaceholderText="注册时用的昵称" />
+                            <Button Grid.Column="1" Classes="secondary" Content="查找"
+                                    Margin="8,0,0,0" Height="36" Command="{Binding FindIdCommand}" />
+                        </Grid>
+
+                        <TextBlock Classes="caption-soft" Text="{Binding LookupStatus}"
+                                   TextWrapping="Wrap" Margin="0,8,0,0" />
+
+                        <ItemsControl ItemsSource="{Binding LookupResults}" Margin="0,4,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:FoundAccount">
+                                    <Button Classes="ghost" Margin="0,4,0,0"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                            Command="{Binding $parent[ItemsControl].((vm:AuthViewModel)DataContext).UseFoundIdCommand}"
+                                            CommandParameter="{Binding}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Nickname}" FontSize="13" />
+                                            <TextBlock Text="{Binding Detail}" Classes="caption-soft"
+                                                       Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <!-- 状态提示：留两行高度，出错提示换行时也不会让卡片变高 -->
+                    <Border MinHeight="34" Margin="0,20,0,0">
+                        <TextBlock Classes="caption" Text="{Binding Status}"
+                                   TextWrapping="Wrap" VerticalAlignment="Top" />
+                    </Border>
                 </StackPanel>
             </Border>
         </ScrollViewer>
