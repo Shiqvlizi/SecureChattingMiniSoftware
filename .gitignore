@@ -375,3 +375,6 @@ MigrationBackup/
 FodyWeavers.xsd
 # ASP.NET Core generated launch settings (random ports would override the documented 5080)
 **/Properties/launchSettings.json
+
+# 结题报告生成脚本产出的中间截图（由 docs/images/shot-*.png 裁边而来，不是最终素材）
+docs/images/cropped/
