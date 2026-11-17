@@ -378,3 +378,7 @@ FodyWeavers.xsd
 
 # 结题报告生成脚本产出的中间截图（由 docs/images/shot-*.png 裁边而来，不是最终素材）
 docs/images/cropped/
+
+# 本地文档与说明：保留在磁盘，不纳入版本库
+/docs/
+/AGENTS.md
