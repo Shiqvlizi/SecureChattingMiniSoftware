@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -18,6 +18,8 @@ public partial class MainWindow : Window
         // 点到空白处就把焦点还掉：否则输入框失焦不明显，光标一直在闪。
         // 用隧道阶段监听，保证在处理前就判断好“这次点击是不是落在一个可聚焦控件上”。
         AddHandler(PointerPressedEvent, OnPointerPressedClearFocus, RoutingStrategies.Tunnel);
+
+        // PointerPressedEvent += OnPointerPressedClearFocus 并且为 Tunnel
     }
 
     public MainWindow(MainViewModel viewModel) : this()

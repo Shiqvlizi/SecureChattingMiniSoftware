@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 
 namespace SecureChattingMiniSoftware.Services;
 
@@ -53,5 +53,11 @@ public sealed class IdentityStore
         File.WriteAllBytes(saltPath, newSalt);
         File.WriteAllBytes(keyPath, payload);
         return rsa;
+
+
+        // 此函数有本地安全问题 (未验证)
+        // 1. useId 未消毒, 如果含有 '\' '/' 可能崩溃
+        // 2. key 写一半崩 -> 半截 key 报 CryptographicException, 写入操作非原子
+        // 3. key, newKey 没擦内存, 以及 rsa 返回的裸私钥明文飘在堆上
     }
 }
